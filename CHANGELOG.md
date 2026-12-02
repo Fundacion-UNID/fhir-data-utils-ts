@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.2
+
 - Accept one-to-two-minute intervals in three-reading vital-sign sessions, retain linked raw readings as registered on confirmation, and support personal attestation.
 
 ## 0.8.1
