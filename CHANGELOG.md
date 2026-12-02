@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Add shared R4/R5 flat projections for Contract and InsurancePlan metadata.
+- Project insured Coverage to R4 or R5, preserving the contract, beneficiary,
+  fixed copay, percentage and zero values. R5 uses its native insurer and plan
+  references.
+- Add an eligibility exchange profile for one coverage and one service, with
+  explicit exclusion, authorization, benefit period and allowed/used benefits
+  from the payer. Correlate a completed response to the original request,
+  patient, insurer, coverage, purpose and service before returning its claims.
+  Import the matching native request subset at the payer boundary.
+
 ## 0.8.1
 
 - Preserve supplied coding tokens in clinical card titles when source labels are absent, including minimized native resources. The existing translation callback can supply a missing English/source-language label; known labels and other-language precedence remain unchanged. Display does not confirm coding validity.
