@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Accept one-to-two-minute intervals in three-reading vital-sign sessions, retain linked raw readings as registered on confirmation, and support personal attestation.
+
 ## 0.8.1
 
 - Preserve supplied coding tokens in clinical card titles when source labels are absent, including minimized native resources. The existing translation callback can supply a missing English/source-language label; known labels and other-language precedence remain unchanged. Display does not confirm coding validity.
