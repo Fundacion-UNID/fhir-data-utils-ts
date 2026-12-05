@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add bidirectional FHIR R4 Specimen conversion with compact accession, collection and container claims. Preserve ordered container details and existing structural claims.
+- Preserve separately supplied DiagnosticReport and Observation release timestamps and the system of a DiagnosticReport identifier.
+
+## Unreleased
+
 ## 0.8.2
 
 - Accept one-to-two-minute intervals in three-reading vital-sign sessions, retain linked raw readings as registered on confirmation, and support personal attestation.

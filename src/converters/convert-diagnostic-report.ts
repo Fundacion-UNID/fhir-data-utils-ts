@@ -3,13 +3,15 @@
 
 import { DiagnosticReportClaim } from '../claims/diagnostic-report-claims.js';
 import type { FhirResource, FlatClaims } from './convert-shared.js';
-import { codingFromValue, codingToValue, referenceListToCsv, referenceToValue } from './convert-shared.js';
+import { codingFromValue, codingToValue, identifierFromValue, identifierToValue, referenceListToCsv, referenceToValue } from './convert-shared.js';
 
 export function diagnosticReportFlatToFhirR4(claims: FlatClaims): FhirResource {
   const subject = claims[DiagnosticReportClaim.Subject] ?? claims[DiagnosticReportClaim.Patient];
+  const identifier = identifierFromValue(claims[DiagnosticReportClaim.Identifier]);
+  const issued = claims[DiagnosticReportClaim.Issued];
   return {
     resourceType: 'DiagnosticReport',
-    identifier: claims[DiagnosticReportClaim.Identifier] ? [{ value: claims[DiagnosticReportClaim.Identifier] }] : undefined,
+    identifier: identifier ? [identifier] : undefined,
     status: claims[DiagnosticReportClaim.Status],
     category: claims[DiagnosticReportClaim.Category] ? [{ coding: codingFromValue(claims[DiagnosticReportClaim.Category]) }] : undefined,
     code: claims[DiagnosticReportClaim.Code] ? {
@@ -22,6 +24,7 @@ export function diagnosticReportFlatToFhirR4(claims: FlatClaims): FhirResource {
     subject: subject ? { reference: subject } : undefined,
     encounter: claims[DiagnosticReportClaim.Encounter] ? { reference: claims[DiagnosticReportClaim.Encounter] } : undefined,
     effectiveDateTime: claims[DiagnosticReportClaim.Date],
+    ...(issued ? { issued } : {}),
     basedOn: claims[DiagnosticReportClaim.BasedOn] ? claims[DiagnosticReportClaim.BasedOn]!.split(',').map((reference) => ({ reference: reference.trim() })) : undefined,
     performer: claims[DiagnosticReportClaim.Performer] ? claims[DiagnosticReportClaim.Performer]!.split(',').map((reference) => ({ reference: reference.trim() })) : undefined,
     result: claims[DiagnosticReportClaim.Result] ? claims[DiagnosticReportClaim.Result]!.split(',').map((reference) => ({ reference: reference.trim() })) : undefined,
@@ -49,9 +52,10 @@ export function diagnosticReportFhirR4ToFlat(resource: FhirResource): FlatClaims
     [DiagnosticReportClaim.Code]: codingToValue((resource.code as { coding?: Array<{ system?: string; code?: string }> } | undefined)?.coding?.[0]),
     [DiagnosticReportClaim.CodeText]: (resource.code as { text?: string } | undefined)?.text,
     [DiagnosticReportClaim.CodeDisplay]: (resource.code as { coding?: Array<{ display?: string }> } | undefined)?.coding?.[0]?.display,
-    [DiagnosticReportClaim.Date]: (resource.effectiveDateTime as string | undefined) || (resource.issued as string | undefined),
+    [DiagnosticReportClaim.Date]: resource.effectiveDateTime as string | undefined,
+    ...(typeof resource.issued === 'string' ? { [DiagnosticReportClaim.Issued]: resource.issued } : {}),
     [DiagnosticReportClaim.Encounter]: referenceToValue(resource.encounter as { reference?: string } | undefined),
-    [DiagnosticReportClaim.Identifier]: (resource.identifier as Array<{ value?: string }> | undefined)?.[0]?.value,
+    [DiagnosticReportClaim.Identifier]: identifierToValue((resource.identifier as Array<{ system?: string; value?: string }> | undefined)?.[0]),
     [DiagnosticReportClaim.Media]: media.length ? media.join(',') : undefined,
     [DiagnosticReportClaim.Patient]: referenceToValue(resource.subject as { reference?: string } | undefined),
     [DiagnosticReportClaim.Performer]: referenceListToCsv(resource.performer as Array<{ reference?: string }> | undefined),

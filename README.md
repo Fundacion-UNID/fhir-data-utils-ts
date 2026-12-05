@@ -54,6 +54,14 @@ independent `DocumentReference`. Preliminary reports can be reviewed and
 securely exchanged; ledger and research eligibility remain downstream policy
 and normally require the confirmed final lifecycle state.
 
+For laboratory specimen exchange, use `specimenFhirR4ToFlat(...)` and
+`specimenFlatToFhirR4(...)` from the package root or `fhir-data-utils-ts/converters`.
+The native R4 adapter also supports Specimen. Use the `SpecimenClaim` catalog
+for compact accession identifiers, collection times, collectors and container
+types. Rich fields and multiple containers retain their indexed structural
+paths so that a container identifier stays with its type and other details.
+Existing structural Specimen claims also project to native R4.
+
 Provider catalogs keep legal Organizations, department Organizations,
 HealthcareServices and Locations separate. A department uses
 `Organization.part-of`; each offered service references its provider through

@@ -87,6 +87,7 @@ export const ObservationClaim = Object.freeze({
   BloodPressureDiastolicNumber: 'Observation.bp-diastolic-number',
   ValueString: 'Observation.value-string',
   Note: 'Observation.note',
+  Issued: 'Observation.issued',
   EffectiveDateTime: 'Observation.effective-datetime',
   /** FHIR EventTiming bucket used by recurring morning/evening capture. */
   DateWhen: 'Observation.date-when',
@@ -222,6 +223,8 @@ export interface ClaimsObservationVitalSigns extends ClaimsObservationComponentI
   [ObservationClaim.Code]: string;
   /** Clinical time of the observation when represented as one scalar date/dateTime. */
   [ObservationClaim.Date]?: string;
+  /** Instant when this version became available. */
+  [ObservationClaim.Issued]?: string;
   /** FHIR-compatible explicit `effectiveDateTime` fallback. Example: `2026-06-01T10:00:00Z`. */
   [ObservationClaim.EffectiveDateTime]?: string;
   /** Language of authored text/narrative. Example: `en`, `es`. */
@@ -295,6 +298,7 @@ export const ObservationGeneralClaimsList = [
   ObservationClaim.Date,
   ObservationClaim.Device,
   ObservationClaim.Encounter,
+  ObservationClaim.Issued,
   ObservationClaim.EffectiveDateTime,
   ObservationClaim.Focus,
   ObservationClaim.HasMember,
@@ -404,6 +408,7 @@ export const ObservationClaimSpecs: ClaimSpec[] = [
   { key: ObservationClaim.BloodPressureDiastolicNumber, meaning: 'Parent blood pressure panel copy of the diastolic numeric value.', example: '78' },
   { key: ObservationClaim.ValueString, meaning: 'Value string.', example: 'Former smoker' },
   { key: ObservationClaim.Note, meaning: 'Clinical note text.', example: 'Patient seated for 5 minutes before measurement.' },
+  { key: ObservationClaim.Issued, meaning: 'Time this version of the observation was released.', example: '2026-06-12T11:00:00Z' },
   { key: ObservationClaim.EffectiveDateTime, meaning: 'FHIR-compatible effectiveDateTime fallback.', example: '2026-06-01T10:00:00Z' },
 ];
 

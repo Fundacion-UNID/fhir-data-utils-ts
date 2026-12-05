@@ -60,9 +60,9 @@ export function observationFromFlatToFhirR4(claims: FlatClaims): FhirResource {
     effectiveDateTime: claims[ObservationClaim.EffectiveDateTime]
       ?? claims[ObservationClaim.EffectiveDateTimeLegacy]
       ?? claims[ObservationClaim.Date],
-    issued: claims[ObservationClaim.EffectiveDateTime] || claims[ObservationClaim.EffectiveDateTimeLegacy]
+    issued: claims[ObservationClaim.Issued] ?? (claims[ObservationClaim.EffectiveDateTime] || claims[ObservationClaim.EffectiveDateTimeLegacy]
       ? undefined
-      : claims[ObservationClaim.Date],
+      : claims[ObservationClaim.Date]),
     performer: claims[ObservationClaim.Performer] ? claims[ObservationClaim.Performer]!.split(',').map((reference) => ({ reference: reference.trim() })) : undefined,
     valueCodeableConcept: valueConceptToken
       ? {
@@ -145,7 +145,8 @@ export function observationToFlatFhirR4(resource: FhirResource): FlatClaims {
     [ObservationClaim.CodeValue]: codeCoding?.code,
     [ObservationClaim.CodeText]: (resource.code as { text?: string } | undefined)?.text,
     [ObservationClaim.CodeDisplay]: codeCoding?.display,
-    [ObservationClaim.Date]: (resource.effectiveDateTime as string | undefined) || (resource.issued as string | undefined),
+    [ObservationClaim.Date]: resource.effectiveDateTime as string | undefined,
+    ...(typeof resource.issued === 'string' ? { [ObservationClaim.Issued]: resource.issued } : {}),
     [ObservationClaim.Device]: referenceToValue(resource.device as { reference?: string } | undefined),
     [ObservationClaim.Encounter]: referenceToValue(resource.encounter as { reference?: string } | undefined),
     [ObservationClaim.Focus]: referenceListToCsv(resource.focus as Array<{ reference?: string }> | undefined),
