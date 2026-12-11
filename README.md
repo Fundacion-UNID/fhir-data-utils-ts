@@ -174,6 +174,23 @@ payer eligibility response. The supported eligibility profile exchanges one
 coverage and one service and preserves payer-reported authorization, exclusion
 and allowed or used benefits together with their applicable period.
 
+### Agreements originating outside FHIR
+
+Retain the original PDF, scanned agreement or JSON document in the authorized
+document store. Record reviewed agreement facts as Contract flat claims. At
+exchange time, supply those claims and the source document's identity, MIME
+type and authorized HTTPS URL to `documentBackedContractFlatToFhir` with
+`FhirVersions.R401` or `FhirVersions.R5`. The projection links
+`Contract.legallyBindingReference` to the exported DocumentReference and
+keeps the original bytes under the source store's custody. Storage, document
+access and verification of signatures are responsibilities of the caller.
+
+The `search-models` subpath exports the supported Contract, InsurancePlan and
+Coverage search codes. Use `payor` for native R4 Coverage and `insurer` for
+native R5 Coverage. Query parsing and serialization use
+`fhir-search-parameters`. Agreement search by authority or identifier is
+independent of permission to retrieve the source file.
+
 ### Example exchange with an insurer
 
 The provider sends `coverageEligibilityRequestFlatToFhir(requestClaims)` with

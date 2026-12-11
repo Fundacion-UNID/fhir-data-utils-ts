@@ -130,3 +130,62 @@ test('preserves payer eligibility, authorization and allowed or used amounts for
   assert.throws(() => correlateCoverageEligibilityResponse(query, 'CoverageEligibilityRequest/other', answer), /request/i)
   assert.throws(() => correlateCoverageEligibilityResponse(query, response[A.Request], { ...answer, outcome: 'partial' }), /complete/i)
 })
+
+test('exports the signed source as a linked DocumentReference in both native FHIR releases', async () => {
+  const { DocumentReferenceClaim: D } = await import('../dist/claims/index.js')
+  const { FhirVersions } = await import('../dist/index.js')
+  const { documentBackedContractFlatToFhir } = await import('../dist/converters/index.js')
+  const link = 'https://example.org/fhir/Binary/agreement-source'
+  const claims = { [ContractClaim.Identifier]: policyNumber, [ContractClaim.Authority]: payer }
+  const input = {
+    contract: { id: 'agreement', claims },
+    document: { id: 'agreement-source', claims: {
+      [D.Identifier]: 'agreement-original',
+      [D.ContentType]: 'application/pdf',
+      [D.Location]: link,
+      [D.ContentData]: 'c2lnbmVk',
+    } },
+  }
+  for (const version of [FhirVersions.R401, FhirVersions.R5]) {
+    const projected = compact(documentBackedContractFlatToFhir(input, version))
+    assert.deepEqual(projected, {
+      contract: {
+        resourceType: 'Contract', id: 'agreement',
+        identifier: [{ system: 'https://example.org/policy', value: '1234' }],
+        authority: [{ reference: payer }],
+        legallyBindingReference: { reference: 'DocumentReference/agreement-source' },
+      },
+      documentReference: {
+        resourceType: 'DocumentReference', id: 'agreement-source', status: 'current',
+        identifier: [{ value: 'agreement-original' }],
+        content: [{ attachment: { contentType: 'application/pdf', url: link } }],
+      },
+    })
+    assert.equal(claims[ContractClaim.LegallyBindingReference], undefined)
+  }
+  assert.throws(() => documentBackedContractFlatToFhir(input, '6.0.0'), /FHIR version/i)
+  assert.throws(() => documentBackedContractFlatToFhir({
+    ...input, document: { ...input.document, id: undefined },
+  }, FhirVersions.R5), /resource ids/i)
+  assert.throws(() => documentBackedContractFlatToFhir({
+    ...input,
+    contract: { ...input.contract, claims: { ...claims, [ContractClaim.LegallyBindingReference]: document } },
+  }, FhirVersions.R401), /binding/i)
+  for (const location of [undefined, 'file:///private/agreement.pdf', 'https://user@example.org/agreement']) {
+    assert.throws(() => documentBackedContractFlatToFhir({
+      ...input, document: { ...input.document, claims: { ...input.document.claims, [D.Location]: location } },
+    }, FhirVersions.R5), /source URL/i)
+  }
+})
+
+test('exports the verified insurance SearchParameter names and keeps native payer versions explicit', async () => {
+  const { ContractParameters, CoverageParameters, InsurancePlanParameters } = await import('../dist/search-models/index.js')
+  const { parseFhirSearchParameter, buildFhirSearchQuery } = await import('../dist/fhir-search-parameters.js')
+  assert.equal(ContractParameters.Authority, 'org.hl7.fhir.api.Contract.authority')
+  assert.equal(InsurancePlanParameters.OwnedBy, 'org.hl7.fhir.api.InsurancePlan.owned-by')
+  assert.equal(CoverageParameters.PayorR4, 'org.hl7.fhir.api.Coverage.payor')
+  assert.equal(CoverageParameters.InsurerR5, 'org.hl7.fhir.api.Coverage.insurer')
+  const payerParameter = CoverageParameters.InsurerR5.split('.').at(-1)
+  const filter = parseFhirSearchParameter({ name: payerParameter, type: 'reference', value: payer })
+  assert.equal(new URLSearchParams(buildFhirSearchQuery([filter])).get('insurer'), payer)
+})
