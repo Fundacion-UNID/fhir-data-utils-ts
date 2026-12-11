@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Export insurance SearchParameter codes and project document-backed agreements to linked R4/R5 Contract and DocumentReference resources while retaining the original bytes in their source store.
+
 - Add shared R4/R5 flat projections for Contract and InsurancePlan metadata.
 - Project insured Coverage to R4 or R5, preserving the contract, beneficiary,
   fixed copay, percentage and zero values. R5 uses its native insurer and plan

@@ -1,5 +1,7 @@
+import { DocumentReferenceClaim } from '../claims/document-reference-claims.js'
+import { FhirVersions } from '../constants/fhir-versions.js'
 import { ContractClaim, InsurancePlanClaim } from '../claims/insurance-claims.js'
-import { identifierFromValue, identifierToValue, referenceListToCsv, referenceToValue } from './convert-shared.js'
+import { identifierFromValue, identifierToValue, requireClaim, referenceListToCsv, referenceToValue } from './convert-shared.js'
 import type { FhirResource, FlatClaims } from './convert-shared.js'
 
 type Reference = { reference?: string }
@@ -72,5 +74,49 @@ export function insurancePlanFhirToFlat(resource: FhirResource): FlatClaims {
     [InsurancePlanClaim.CoverageArea]: referenceListToCsv(resource.coverageArea as Reference[] | undefined),
     [InsurancePlanClaim.PeriodStart]: (resource.period as Period | undefined)?.start,
     [InsurancePlanClaim.PeriodEnd]: (resource.period as Period | undefined)?.end,
+  }
+}
+
+type IndexedContractResource = Readonly<{ id: string; claims: FlatClaims }>
+
+/**
+ * Projects agreement metadata and its source reference for R4 or R5 exchange.
+ * The caller supplies an authorized source URL. Original bytes stay in storage.
+ */
+export function documentBackedContractFlatToFhir(
+  input: Readonly<{ contract: IndexedContractResource; document: IndexedContractResource }>,
+  version: typeof FhirVersions.R401 | typeof FhirVersions.R5,
+): Readonly<{ contract: FhirResource; documentReference: FhirResource }> {
+  if (version !== FhirVersions.R401 && version !== FhirVersions.R5) {
+    throw new TypeError('Unsupported document-backed Contract FHIR version')
+  }
+  const fhirId = /^[A-Za-z0-9.-]{1,64}$/
+  if ([input.contract.id, input.document.id].some(id => typeof id !== 'string' || !fhirId.test(id))) {
+    throw new TypeError('Document-backed Contract requires FHIR resource ids')
+  }
+  const legallyBindingReference = `DocumentReference/${input.document.id}`
+  const existingReference = input.contract.claims[ContractClaim.LegallyBindingReference]
+  if (existingReference && existingReference !== legallyBindingReference) {
+    throw new TypeError('Contract binding does not match the supplied DocumentReference')
+  }
+  const claims = input.document.claims
+  const contentType = requireClaim(claims, DocumentReferenceClaim.ContentType)
+  const url = URL.parse(claims[DocumentReferenceClaim.Location] ?? '')
+  if (!url || url.protocol !== 'https:' || url.username || url.password || url.hash) {
+    throw new TypeError('Document-backed Contract requires an HTTPS source URL')
+  }
+  return {
+    contract: {
+      ...contractFlatToFhir({ ...input.contract.claims, [ContractClaim.LegallyBindingReference]: legallyBindingReference }),
+      id: input.contract.id,
+    },
+    documentReference: {
+      resourceType: 'DocumentReference',
+      id: input.document.id,
+      status: 'current',
+      identifier: identifier(claims[DocumentReferenceClaim.Identifier]),
+      description: claims[DocumentReferenceClaim.Description],
+      content: [{ attachment: { contentType, url: url.href, language: claims[DocumentReferenceClaim.Language] } }],
+    },
   }
 }
