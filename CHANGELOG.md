@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.3 - 2026-12-11
+
 - Export insurance SearchParameter codes and project document-backed agreements to linked R4/R5 Contract and DocumentReference resources while retaining the original bytes in their source store.
 
 - Add shared R4/R5 flat projections for Contract and InsurancePlan metadata.
