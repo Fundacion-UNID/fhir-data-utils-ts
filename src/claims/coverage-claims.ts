@@ -15,6 +15,9 @@ export const CoverageClaim = {
   PeriodEnd: 'Coverage.period-end',
   Payor: 'Coverage.payor',
   Class: 'Coverage.class',
+  Contract: 'Coverage.contract',
+  InsurancePlan: 'Coverage.insurancePlan',
+  CostToBeneficiary: 'Coverage.costToBeneficiary',
 } as const;
 
 export type CoverageClaimKey = typeof CoverageClaim[keyof typeof CoverageClaim];
@@ -31,4 +34,7 @@ export const CoverageClaimSpecs: ClaimSpec[] = [
   { key: CoverageClaim.PeriodEnd, meaning: 'Coverage end.', example: '2026-12-31' },
   { key: CoverageClaim.Payor, meaning: 'Payor references (CSV).', example: 'Organization/payer-1' },
   { key: CoverageClaim.Class, meaning: 'Coverage class values (CSV).', example: 'group|G-001,plan|P-001' },
+  { key: CoverageClaim.Contract, meaning: 'References to the linked contracts (CSV).', example: 'Contract/example' },
+  { key: CoverageClaim.InsurancePlan, meaning: 'Reference to the plan definition (native in R5).', example: 'InsurancePlan/example' },
+  { key: CoverageClaim.CostToBeneficiary, meaning: 'JSON list of flat cost lines with type and either percentage or amount and currency.', example: '[{"amount":0,"currency":"EUR"}]' },
 ];

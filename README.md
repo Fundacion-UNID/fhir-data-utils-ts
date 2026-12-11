@@ -162,6 +162,71 @@ boundary. FHIR `Quantity.unit` remains separate from its coded identity:
 MedicationStatement dosage uses `dose-quantity-unit` for the human unit and
 `dose-quantity` for `system|code`.
 
+## Insurance projections
+
+The `claims` and `converters` subpaths expose Contract, InsurancePlan and
+Coverage claim catalogs and native exchange projections. Contract and
+InsurancePlan share a supported metadata subset across R4 and R5. Coverage
+retains fixed currency amounts and UCUM percentages as separate cost lines.
+Its R5 insurance projection uses the insurer, insurance kind and plan reference.
+Policy-wide costs here describe the terms and remain independent of a dated
+payer eligibility response. The supported eligibility profile exchanges one
+coverage and one service and preserves payer-reported authorization, exclusion
+and allowed or used benefits together with their applicable period.
+
+### Example exchange with an insurer
+
+The provider sends `coverageEligibilityRequestFlatToFhir(requestClaims)` with
+the payer's coverage reference and the code for the proposed service. The
+request uses the location where the service would take place. Keep the exact
+request reference assigned in the exchange. The payer can import this native
+request with `coverageEligibilityRequestFhirToFlat(request)` before evaluating
+the service. Given the authenticated payer's
+native response, import it with
+`correlateCoverageEligibilityResponse(requestClaims, requestReference, response)`.
+This accepts a complete active answer for the same request, patient, payer,
+coverage, purpose and service. Transport authorization and reference
+normalization belong to the payer adapter.
+
+In the [executable example](tests/insurance-projection.test.mjs), the insurer
+reports a limit of EUR 300 and EUR 180 used for the illustrated benefit
+period. EUR 120 is the unused portion of that specific benefit at the time of
+the response. The answer separately indicates whether prior authorization is
+required. Diagnosis, tariffs, other benefits, exclusions and adjudication
+can affect the member's final amount.
+
+FHIR R4 and R5 provide the transport data model. A US human-health adapter may
+use the applicable Da Vinci guides for payer data access, coverage
+requirements, supporting documentation, prior authorization and estimates.
+An animal-health adapter can use the standard FHIR patient-animal extension
+and the local payer's service codes and authentication. Its conformance
+claims depend on the profiles it actually implements.
+[Da Vinci PDex](https://hl7.org/fhir/us/davinci-pdex/PDexImplementationActorsInteractionsDataPayloadsandMethods.html)
+· [Da Vinci CRD](https://hl7.org/fhir/us/davinci-crd/en/usecases.html)
+· [FHIR patient-animal](https://hl7.org/fhir/R4/extension-patient-animal.html)
+
+### Invoices and settlement
+
+The insurer issues the premium invoice when the product and jurisdiction
+require one. The clinic issues the treatment invoice after services are
+provided. Both can use Schema.org metadata for discovery and exchange the
+original structured fiscal document through the required local profile.
+UBL with Peppol BIS Billing 3.0 is one EN 16931 profile. Peppol PINT has a
+shared model with jurisdiction-specific specializations.
+[Schema.org Invoice](https://schema.org/Invoice)
+· [Peppol BIS Billing](https://docs.peppol.eu/poacc/billing/3.0/)
+· [Peppol PINT](https://docs.peppol.eu/poac/pint/)
+
+The insurer adjudicates claims and the payment provider reports settlement.
+Use FHIR `ClaimResponse` for adjudication, `PaymentNotice` where a payment
+notification is exchanged, and `PaymentReconciliation` for matching settled
+amounts to claims or accounts. Keep the payer's settlement identifier and
+reconcile partial payments and reversals against the original transaction.
+Da Vinci Patient Cost Transparency describes estimates before treatment.
+[FHIR PaymentNotice](https://hl7.org/fhir/R4/paymentnotice.html)
+· [FHIR PaymentReconciliation](https://hl7.org/fhir/R5/paymentreconciliation.html)
+· [Da Vinci Patient Cost Transparency](https://hl7.org/fhir/us/davinci-pct/gfe_submission_and_aeob_specification.html)
+
 ## Observation components
 
 Composite observations use a claims-first resource graph. The primary
@@ -269,6 +334,24 @@ journeys, emergency ServiceRequest plus triage Task, and cohort
 CommunicationRequest against a frozen Group snapshot. See
 [the contract guide](docs/CARE_EMERGENCY_ALERT_CONTRACTS.md). Product policy,
 access, encryption and delivery do not belong in these builders.
+
+### FHIR data and emergency incident exchange
+
+FHIR `ServiceRequest` represents the requested service. NENA's Emergency
+Incident Data Object (EIDO) represents the public-safety incident exchanged
+between systems. FHIR SearchParameters define supported query semantics.
+This package owns neutral claim catalogs and explicit native FHIR
+projections for the supported resource profiles.
+
+A downstream interoperability adapter can validate EIDO against its own
+versioned schema and map agreed incident references at the exchange
+boundary. The partner's profile determines which supplemental data can
+be referenced and retrieved.
+
+[FHIR ServiceRequest](https://hl7.org/fhir/R5/servicerequest.html) ·
+[FHIR SearchParameter](https://hl7.org/fhir/R5/searchparameter.html) ·
+[NENA EIDO schema and samples](https://github.com/NENA911/EIDO-JSON) ·
+[NENA Additional Data component](https://www.nena.org/resource/resmgr/standards/NENA-STA-021.1b-2021_2024121.pdf#page=48)
 
 ## Communication request authoring
 

@@ -38,3 +38,5 @@ export * from './convert-us-core-patient-demographics.js'
 
 export * from './convert-communication-payload.js'
 export * from './indexed-r4-profile.js'
+export * from './convert-insurance.js'
+export * from './convert-coverage-eligibility.js'

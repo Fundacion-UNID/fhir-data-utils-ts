@@ -2,10 +2,18 @@
 
 ## Unreleased
 
+- Add shared R4/R5 flat projections for Contract and InsurancePlan metadata.
+- Project insured Coverage to R4 or R5, preserving the contract, beneficiary,
+  fixed copay, percentage and zero values. R5 uses its native insurer and plan
+  references.
+- Add an eligibility exchange profile for one coverage and one service, with
+  explicit exclusion, authorization, benefit period and allowed/used benefits
+  from the payer. Correlate a completed response to the original request,
+  patient, insurer, coverage, purpose and service before returning its claims.
+  Import the matching native request subset at the payer boundary.
+
 - Add bidirectional FHIR R4 Specimen conversion with compact accession, collection and container claims. Preserve ordered container details and existing structural claims.
 - Preserve separately supplied DiagnosticReport and Observation release timestamps and the system of a DiagnosticReport identifier.
-
-## Unreleased
 
 ## 0.8.2
 
