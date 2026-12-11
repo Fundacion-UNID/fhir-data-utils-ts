@@ -30,6 +30,8 @@ export * from './convert-procedure.js'
 export * from './convert-regulated-authorization.js'
 export * from './convert-related-person.js'
 export * from './convert-service-request.js'
+export * from './convert-specimen.js'
+
 export * from './convert-schedule-slot.js'
 export * from './materialize-claims-first-resource.js'
 export * from './convert-us-core-patient-demographics.js'
