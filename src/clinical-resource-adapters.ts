@@ -3,7 +3,7 @@ import * as converters from './converters/index.js'
 import type {FhirResource,FlatClaims} from './converters/convert-shared.js'
 import {normalizeFhirApiClaimKey} from './claim-helpers/fhir-api-claim-key.js'
 const context='org.hl7.fhir.api'
-const families=['MedicationStatement','AllergyIntolerance','Condition','DocumentReference','DeviceUseStatement','Immunization','Location','Organization','Procedure','Device','Flag','CarePlan','DiagnosticReport','Composition','Appointment','AppointmentResponse','Encounter','RelatedPerson','Coverage','ClinicalImpression','Consent','PractitionerRole'] as const
+const families=['MedicationStatement','AllergyIntolerance','Condition','DocumentReference','DeviceUseStatement','Immunization','Location','Organization','Procedure','Device','Flag','CarePlan','DiagnosticReport','Specimen','Composition','Appointment','AppointmentResponse','Encounter','RelatedPerson','Coverage','ClinicalImpression','Consent','PractitionerRole'] as const
 const importers:Record<string,(resource:FhirResource)=>FlatClaims>={Observation:converters.observationToFlatFhirR4}
 const exporters:Record<string,(claims:FlatClaims)=>FhirResource>={Observation:converters.observationFromFlatToFhirR4}
 for(const family of families){

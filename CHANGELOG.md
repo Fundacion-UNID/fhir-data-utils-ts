@@ -12,6 +12,13 @@
   patient, insurer, coverage, purpose and service before returning its claims.
   Import the matching native request subset at the payer boundary.
 
+- Add bidirectional FHIR R4 Specimen conversion with compact accession, collection and container claims. Preserve ordered container details and existing structural claims.
+- Preserve separately supplied DiagnosticReport and Observation release timestamps and the system of a DiagnosticReport identifier.
+
+## 0.8.2
+
+- Accept one-to-two-minute intervals in three-reading vital-sign sessions, retain linked raw readings as registered on confirmation, and support personal attestation.
+
 ## 0.8.1
 
 - Preserve supplied coding tokens in clinical card titles when source labels are absent, including minimized native resources. The existing translation callback can supply a missing English/source-language label; known labels and other-language precedence remain unchanged. Display does not confirm coding validity.

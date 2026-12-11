@@ -1,6 +1,6 @@
 import {observationFromFlatToFhirR4} from './converters/convert-observation.js'
 import { buildFlatClaimResourceEntry, type FlatClaimResourceEntry } from './flat-claim-resource-graph.js'
-import { CompositionAttesterModes, CompositionClaim } from './claims/composition-claims.js'
+import { CompositionAttesterModes, CompositionClaim, type CompositionAttesterMode } from './claims/composition-claims.js'
 import {
   FhirCodeSystem,
   ObservationCategoryCodes,
@@ -231,6 +231,7 @@ type NativeVitalSignObservation = Readonly<{
     valueQuantity: Readonly<{ value: number; unit: string; system?: string; code: string }>
   }>[]
   valueQuantity?: Readonly<{ value: number; unit: string; system?: string; code: string }>
+  derivedFrom?: readonly Readonly<{ reference: string }>[]
 }>
 
 /** Projects the neutral flat contract at the explicit FHIR R4 boundary. */
@@ -247,6 +248,8 @@ function projectVitalSignObservation(source: VitalSignObservationGraph | FlatCla
   const entry = isVitalSignObservationGraph(source) ? source.primary : source
   if (entry.resourceType !== 'Observation') throw new TypeError('vital_sign_observation_required')
   const claims = entry.claims
+  const derivedFrom = decodeObservationClaimList(claims[ObservationClaim.DerivedFrom])
+    .filter((reference): reference is string => typeof reference === 'string' && reference.length > 0)
   const base = {
     resourceType: 'Observation' as const,
     id: required(claims[ObservationClaim.Identifier] ?? '', 'vital_sign_entry_id_required'),
@@ -256,6 +259,7 @@ function projectVitalSignObservation(source: VitalSignObservationGraph | FlatCla
     subject: { reference: required(claims[ObservationClaim.Subject] ?? '', 'vital_sign_subject_required') },
     effectiveDateTime: required(claims[ObservationClaim.EffectiveDateTime] ?? '', 'vital_sign_measured_at_required'),
     ...(claims[ObservationClaim.Device] ? { device: { reference: claims[ObservationClaim.Device] } } : {}),
+    ...(derivedFrom.length ? { derivedFrom: derivedFrom.map(reference => ({ reference })) } : {}),
   }
   const components = parseObservationComponents(isVitalSignObservationGraph(source) ? source : claims)
   if (components.length) {
@@ -316,7 +320,7 @@ export type RepeatedVitalSignSession = Readonly<{
 }>
 
 /**
- * Converts exactly three readings taken two minutes apart into registered raw
+ * Converts exactly three readings taken one to two minutes apart into registered raw
  * evidence plus one preliminary arithmetic mean. Confirmation belongs to the
  * daily document boundary; this helper never invents an attester.
  */
@@ -331,7 +335,8 @@ export function buildRepeatedVitalSignAverage(input: Readonly<{
   if (input.readings.length !== 3) throw new TypeError('vital_sign_repeated_reading_count_invalid')
   const instants = input.readings.map(reading => normalizeDateTime(reading.measuredAt))
   for (let index = 1; index < instants.length; index += 1) {
-    if (Date.parse(instants[index]) - Date.parse(instants[index - 1]) !== 120_000) {
+    const interval = Date.parse(instants[index]) - Date.parse(instants[index - 1])
+    if (interval < 60_000 || interval > 120_000) {
       throw new TypeError('vital_sign_repeated_reading_cadence_invalid')
     }
   }
@@ -429,20 +434,22 @@ export function buildVitalSignDailyDocument(input: Readonly<{
   return freezeDailyDocument(localDate, timeZone, 'preliminary', composition, input.observationGraphs)
 }
 
-/** Confirms a preliminary daily document and finalizes its top-level Observations atomically in memory. */
+/** Confirms the daily document and its result Observations, retaining linked sources as registered evidence. */
 export function finalizeVitalSignDailyDocument(
   draft: VitalSignDailyDocument,
-  confirmation: Readonly<{ attesterReference: string; confirmedAt: string }>,
+  confirmation: Readonly<{ attesterReference: string; attesterMode?: CompositionAttesterMode; confirmedAt: string }>,
 ): VitalSignDailyDocument {
   if (draft.status !== 'preliminary' || draft.composition.claims[CompositionClaim.Status] !== 'preliminary') {
     throw new TypeError('vital_sign_daily_preliminary_required')
   }
   const confirmedAt = normalizeDateTime(confirmation.confirmedAt)
   const attesterReference = required(confirmation.attesterReference, 'vital_sign_daily_attester_required')
-  const observations = Object.freeze(draft.observations.map(graph => replacePrimaryClaims(graph, {
-    ...graph.primary.claims,
-    [ObservationClaim.Status]: 'final',
-  })))
+  const sourceReferences = new Set(draft.observations.flatMap(graph =>
+    decodeObservationClaimList(graph.primary.claims[ObservationClaim.DerivedFrom])))
+  const observations = Object.freeze(draft.observations.map(graph =>
+    graph.primary.claims[ObservationClaim.Status] === 'registered' && sourceReferences.has(graph.primary.reference)
+      ? graph
+      : replacePrimaryClaims(graph, { ...graph.primary.claims, [ObservationClaim.Status]: 'final' })))
   const composition = buildFlatClaimResourceEntry({
     entryId: draft.composition.entryId,
     resourceType: 'Composition',
@@ -450,7 +457,7 @@ export function finalizeVitalSignDailyDocument(
       ...draft.composition.claims,
       [CompositionClaim.Status]: 'final',
       [CompositionClaim.Attester]: attesterReference,
-      [CompositionClaim.AttesterMode]: CompositionAttesterModes.Professional,
+      [CompositionClaim.AttesterMode]: confirmation.attesterMode ?? CompositionAttesterModes.Professional,
       [CompositionClaim.AttesterTime]: confirmedAt,
     },
   })

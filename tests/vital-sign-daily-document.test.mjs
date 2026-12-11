@@ -11,6 +11,7 @@ import {
   buildRepeatedVitalSignAverage,
   buildVitalSignDailyDocument,
   finalizeVitalSignDailyDocument,
+  projectVitalSignObservationR4,
 } from '../dist/vital-sign-observations.js'
 
 const { subjectReference, deviceReference } = VITAL_SIGN_EXAMPLES
@@ -43,6 +44,17 @@ test('creates a preliminary mean from three two-minute registered readings witho
   )
 })
 
+test('accepts a one-minute gap followed by a two-minute gap', () => {
+  const session = buildRepeatedVitalSignAverage({
+    entryId: 'bp-morning-variable-cadence', subjectReference, kind: 'blood-pressure', eventTiming: 'MORN',
+    readings: morningBloodPressureReadings.map((reading, index) => ({
+      ...reading,
+      measuredAt: ['2026-09-27T08:00:00-07:00', '2026-09-27T08:01:00-07:00', '2026-09-27T08:03:00-07:00'][index],
+    })),
+  })
+  assert.equal(session.sourceGraphs.length, 3)
+})
+
 test('keeps a repeated Fahrenheit temperature session in its governed UCUM unit', () => {
   const session = buildRepeatedVitalSignAverage({
     entryId: 'temperature-eve-average', subjectReference, kind: 'temperature', eventTiming: 'EVE',
@@ -57,7 +69,7 @@ test('keeps a repeated Fahrenheit temperature session in its governed UCUM unit'
   assert.equal(session.averageGraph.primary.claims[ObservationClaim.DateWhen], 'EVE')
 })
 
-test('builds one preliminary daily document and finalizes all top-level Observations only on confirmation', () => {
+test('confirms session means while retaining their registered source readings', () => {
   const morning = buildRepeatedVitalSignAverage({
     entryId: 'bp-morn-average', subjectReference, deviceReference,
     kind: 'blood-pressure', eventTiming: 'MORN', readings: morningBloodPressureReadings,
@@ -89,7 +101,17 @@ test('builds one preliminary daily document and finalizes all top-level Observat
   assert.equal(finalDocument.composition.claims[CompositionClaim.Status], 'final')
   assert.equal(finalDocument.composition.claims[CompositionClaim.Attester], 'PractitionerRole/nurse-one')
   assert.equal(finalDocument.composition.claims[CompositionClaim.AttesterMode], CompositionAttesterModes.Professional)
-  assert.ok(finalDocument.observations.every(graph => graph.primary.claims[ObservationClaim.Status] === 'final'))
+  assert.deepEqual(finalDocument.observations.map(graph => graph.primary.claims[ObservationClaim.Status]), [
+    'registered', 'registered', 'registered', 'final',
+  ])
+  assert.deepEqual(projectVitalSignObservationR4(finalDocument.observations.at(-1)).derivedFrom,
+    morning.sourceGraphs.map(graph => ({ reference: graph.primary.reference })))
+  const personal = finalizeVitalSignDailyDocument(draft, {
+    attesterReference: 'RelatedPerson/caregiver',
+    attesterMode: CompositionAttesterModes.Personal,
+    confirmedAt: '2026-09-27T18:00:00-07:00',
+  })
+  assert.equal(personal.composition.claims[CompositionClaim.AttesterMode], CompositionAttesterModes.Personal)
   assert.equal(finalDocument.entries[0], finalDocument.composition)
   assert.throws(() => finalizeVitalSignDailyDocument(finalDocument, {
     attesterReference: 'PractitionerRole/nurse-one', confirmedAt: '2026-09-28T00:16:00-07:00',

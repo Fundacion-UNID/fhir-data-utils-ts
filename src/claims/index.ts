@@ -33,6 +33,8 @@ export * from './related-person-claims.js'
 export * from './research-subject-claims.js'
 export * from './regulated-authorization-claims.js'
 export * from './service-request-claims.js'
+export * from './specimen-claims.js'
+
 export * from './schedule-slot-claims.js'
 export * from './task-claims.js'
 export * from './us-core-patient-demographics-claims.js'
