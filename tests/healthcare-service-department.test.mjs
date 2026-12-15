@@ -1,9 +1,10 @@
 // Copyright 2026 Conéctate Soluciones y Aplicaciones SL under the Apache License, Version 2.0.
-// Flow contract: reuse shared test fixtures and canonical types; do not introduce duplicated literals.
+// Flow contract: departments publish coded HealthcareService resources and Locations, then the FHIR projection preserves distinct donation modalities and exact references.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   HealthcareServiceClaim,
+  BloodDonationServiceType,
   HealthcareServiceR4SearchParameterCatalog,
   LocationClaim,
   healthcareServiceFhirR4ToFlat,
@@ -55,6 +56,28 @@ test('round-trips the official R4 HealthcareService search surface without mergi
   assert.equal(resource.appointmentRequired, true)
   assert.deepEqual(healthcareServiceFhirR4ToFlat(resource), claims)
   assert.notEqual(resource.providedBy.reference, ORGANIZATION)
+})
+
+test('keeps the generic donation service and the two precise collection modalities independently selectable', () => {
+  assert.deepEqual(BloodDonationServiceType, {
+    Donation: 'http://terminology.hl7.org/CodeSystem/service-type|51',
+    WholeBlood: 'http://snomed.info/sct|25179006',
+    Plasma: 'http://snomed.info/sct|20720000',
+  })
+  for (const modality of [BloodDonationServiceType.WholeBlood, BloodDonationServiceType.Plasma]) {
+    const claims = {
+      [HealthcareServiceClaim.Identifier]: 'synthetic-donation-service',
+      [HealthcareServiceClaim.Organization]: DEPARTMENT,
+      [HealthcareServiceClaim.Location]: LOCATION,
+      [HealthcareServiceClaim.Name]: 'Synthetic donation service',
+      [HealthcareServiceClaim.ServiceType]: [BloodDonationServiceType.Donation, modality],
+    }
+    const native = healthcareServiceFlatToFhirR4(claims)
+    assert.deepEqual(native.type.flatMap(type => type.coding.map(({system, code}) => `${system}|${code}`)), claims[HealthcareServiceClaim.ServiceType])
+    const saved = healthcareServiceFhirR4ToFlat(native)
+    assert.equal(saved[HealthcareServiceClaim.ServiceType], claims[HealthcareServiceClaim.ServiceType].join(','))
+    assert.equal(saved[HealthcareServiceClaim.Location], LOCATION)
+  }
 })
 
 test('round-trips official Location coordinates for a department service place', () => {

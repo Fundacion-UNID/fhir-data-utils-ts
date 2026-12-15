@@ -323,8 +323,11 @@ export function matchesSubscriptionEventR5(subscription: SubscriptionEventSelect
   })
 }
 
-/** Validates a standard R5 notification Bundle and resolves every advertised full-resource focus. */
-export function parseSubscriptionNotificationR5(input: unknown): ParsedSubscriptionNotificationR5 {
+export type ParsedIdOnlySubscriptionNotificationR5 = Omit<ParsedSubscriptionNotificationR5, 'events'> & Readonly<{
+  events: readonly Omit<ParsedSubscriptionNotificationEventR5, 'focusResource'>[]
+}>
+
+function readSubscriptionNotificationEnvelope(input: unknown) {
   const bundle = record(input)
   if (bundle.resourceType !== ResourceTypesFhirR5.Bundle || bundle.type !== SubscriptionR5BundleType.Notification) {
     throw new TypeError('subscription_notification_bundle_invalid')
@@ -344,25 +347,47 @@ export function parseSubscriptionNotificationR5(input: unknown): ParsedSubscript
   if (notificationType === SubscriptionR5NotificationType.EventNotification && rawEvents.length < 1) {
     throw new TypeError('subscription_notification_event_missing')
   }
-  const events = rawEvents.map(rawEvent => {
-    const event = record(rawEvent)
-    const focusReference = required(String(record(event.focus).reference ?? ''), 'subscription_notification_focus_missing')
-    const matches = resourceEntries.filter(({ fullUrl, resource }) => fullUrl === focusReference || `${resource.resourceType}/${resource.id ?? ''}` === focusReference)
-    if (matches.length !== 1) throw new TypeError('subscription_notification_focus_missing')
-    const focusResource = matches[0].resource
-    return Object.freeze({
-      eventNumber: required(String(event.eventNumber ?? ''), 'subscription_notification_event_number_missing'),
-      ...(event.timestamp ? { timestamp: String(event.timestamp) } : {}),
-      focusReference,
-      focusResource: focusResource as FhirResource,
-    })
-  })
-  return Object.freeze({
+  return {
     type: notificationType as ParsedSubscriptionNotificationR5['type'],
     subscriptionReference,
     ...(status.topic ? { topic: String(status.topic) } : {}),
-    events: Object.freeze(events),
+    resourceEntries,
+    rawEvents,
+  }
+}
+
+function readSubscriptionEventReference(rawEvent: unknown) {
+  const event = record(rawEvent)
+  return {
+    eventNumber: required(String(event.eventNumber ?? ''), 'subscription_notification_event_number_missing'),
+    ...(event.timestamp ? { timestamp: String(event.timestamp) } : {}),
+    focusReference: required(String(record(event.focus).reference ?? ''), 'subscription_notification_focus_missing'),
+  }
+}
+
+/** Validates a standard R5 notification Bundle and resolves every advertised full-resource focus. */
+export function parseSubscriptionNotificationR5(input: unknown): ParsedSubscriptionNotificationR5 {
+  const {resourceEntries, rawEvents, ...status} = readSubscriptionNotificationEnvelope(input)
+  const events = rawEvents.map(rawEvent => {
+    const event = readSubscriptionEventReference(rawEvent)
+    const matches = resourceEntries.filter(({ fullUrl, resource }) =>
+      fullUrl === event.focusReference || `${resource.resourceType}/${resource.id ?? ''}` === event.focusReference)
+    if (matches.length !== 1) throw new TypeError('subscription_notification_focus_missing')
+    return Object.freeze({ ...event, focusResource: matches[0].resource as FhirResource })
   })
+  return Object.freeze({ ...status, events: Object.freeze(events) })
+}
+
+/** Reads an id-only rest-hook signal. Resolve and authorize the referenced resource at its trusted source. */
+export function parseIdOnlySubscriptionNotificationR5(input: unknown): ParsedIdOnlySubscriptionNotificationR5 {
+  const {resourceEntries, rawEvents, ...status} = readSubscriptionNotificationEnvelope(input)
+  if (resourceEntries.length !== 1) throw new TypeError('subscription_notification_id_only_required')
+  const events = rawEvents.map(rawEvent => {
+    const event = readSubscriptionEventReference(rawEvent)
+    if (event.timestamp !== undefined) fhirInstantToEpochSeconds(event.timestamp)
+    return Object.freeze({ ...event, eventNumber: notificationCounter(event.eventNumber) })
+  })
+  return Object.freeze({ ...status, events: Object.freeze(events) })
 }
 
 function absoluteHttpsUrl(value: string, error: string): string {
