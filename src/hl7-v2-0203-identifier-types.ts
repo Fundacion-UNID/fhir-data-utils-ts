@@ -23,6 +23,7 @@ export const HL7_V2_0203_IDENTIFIER_CODES = Object.freeze({
   DriverLicense: 'DL',
   CitizenshipCard: 'CZ',
   NationalNumber: 'NN',
+  NationalUniqueIndividualIdentifier: 'NI',
   PassportNumber: 'PPN',
   JurisdictionalHealthNumber: 'JHN',
   PermanentResidentCard: 'PRC',
