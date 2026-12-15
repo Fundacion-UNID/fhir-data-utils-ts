@@ -1,4 +1,4 @@
-// Flow contract: reuse shared test fixtures and canonical types; do not introduce duplicated literals.
+// Flow contract: the public identifier catalog preserves published codes and distinguishes national individual identifiers from national person numbers.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
@@ -16,6 +16,7 @@ test('owns the canonical HL7 v2-0203 person and healthcare identifier codes', ()
     DriverLicense: 'DL',
     CitizenshipCard: 'CZ',
     NationalNumber: 'NN',
+    NationalUniqueIndividualIdentifier: 'NI',
     PassportNumber: 'PPN',
     JurisdictionalHealthNumber: 'JHN',
     PermanentResidentCard: 'PRC',
