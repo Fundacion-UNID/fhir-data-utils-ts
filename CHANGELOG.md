@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.4 - 2026-12-15
+
 - Export the standard HealthcareService coding for blood donation, whole-blood collection and plasmapheresis.
 
 - Parse FHIR R5 id-only subscription notifications for source rereads, rejecting inline records and invalid event counters.
