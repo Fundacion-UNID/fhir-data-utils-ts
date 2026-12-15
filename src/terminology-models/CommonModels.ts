@@ -80,3 +80,9 @@ export enum CodingSystem {
     servicePrograms             = "http://terminology.hl7.org/CodeSystem/program",
     serviceReferralMethod       = "http://terminology.hl7.org/CodeSystem/service-referral-method"
 }
+/** General HL7 service type and the SNOMED CT collection modalities used on HealthcareService. */
+export const BloodDonationServiceType = Object.freeze({
+    Donation: `${CodingSystem.serviceType}|51`,
+    WholeBlood: `${CodingSystem.snomed}|25179006`,
+    Plasma: `${CodingSystem.snomed}|20720000`,
+} as const)
