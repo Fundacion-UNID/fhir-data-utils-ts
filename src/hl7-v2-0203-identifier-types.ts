@@ -33,6 +33,7 @@ export const HL7_V2_0203_IDENTIFIER_CODES = Object.freeze({
   VisitorPermit: 'VP',
   TemporaryPermanentResident: 'TPR',
   HealthCard: 'HC',
+  MedicareNumber: 'MC',
   MemberNumber: 'MB',
   SubscriberNumber: 'SN',
   DonorRecord: 'DR',

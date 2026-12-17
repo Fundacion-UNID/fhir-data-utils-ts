@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Export the HL7 v2-0203 Medicare number identifier type (`MC`).
+
 - Export the HL7 v2-0203 national unique individual identifier code (`NI`) from the canonical identifier catalog.
 
 ## 0.8.4 - 2026-12-15
