@@ -26,6 +26,7 @@ test('owns the canonical HL7 v2-0203 person and healthcare identifier codes', ()
     VisitorPermit: 'VP',
     TemporaryPermanentResident: 'TPR',
     HealthCard: 'HC',
+    MedicareNumber: 'MC',
     MemberNumber: 'MB',
     SubscriberNumber: 'SN',
     DonorRecord: 'DR',
