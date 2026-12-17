@@ -10,6 +10,21 @@ const api=()=>import('../dist/converters/indexed-r4-profile.js')
 const options=Object.freeze({profile:'indexed-r4-semantic'})
 const plain=value=>JSON.parse(JSON.stringify(value))
 
+test('round-trips each native DocumentReference status through indexed R4 claims', async () => {
+  const profile = await api()
+  const input = { resourceType: 'DocumentReference', subject: { reference: 'Patient/synthetic' } }
+  for (const status of ['current', 'superseded', 'entered-in-error']) {
+    const claims = profile.indexedR4ResourceToClaims({ ...input, status }, options)
+    assert.equal(claims[fhir.DocumentReferenceClaim.Status], status)
+    assert.equal(profile.indexedR4ClaimsToResource('DocumentReference', claims, options).status, status)
+  }
+  for (const status of [undefined, 'active']) {
+    const legacyClaims = profile.indexedR4ResourceToClaims({ ...input, status }, options)
+    assert.equal(legacyClaims[fhir.DocumentReferenceClaim.Status], undefined)
+    assert.equal(profile.indexedR4ClaimsToResource('DocumentReference', legacyClaims, options).status, undefined)
+  }
+})
+
 for(const type of fixture.incoming)test(`indexed semantic import preserves recorded ${type} stored claims`,async()=>{
  const p=await api(),row=fixture.rows.find(item=>item.resourceType===type),before=structuredClone(row.input)
  assert.deepEqual(plain(p.indexedR4ResourceToClaims(row.input,options)),row.claims)

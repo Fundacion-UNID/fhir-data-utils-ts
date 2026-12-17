@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve valid FHIR R4 DocumentReference status through flat-claim import and export, including superseded and entered-in-error references.
+
 ## 0.8.5 - 2026-12-17
 
 - Export the HL7 v2-0203 Medicare number identifier type (`MC`).
