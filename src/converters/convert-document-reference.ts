@@ -5,6 +5,11 @@ import { DocumentReferenceClaim } from '../claims/document-reference-claims.js';
 import type { FhirResource, FlatClaims } from './convert-shared.js';
 import { codingFromValue, codingToValue, requireClaim } from './convert-shared.js';
 
+function documentReferenceStatus(value: unknown): string | undefined {
+  if (value === 'current' || value === 'superseded' || value === 'entered-in-error') return value;
+  return undefined;
+}
+
 export function documentReferenceFlatToFhirR4(claims: FlatClaims): FhirResource {
   const subject = requireClaim(claims, DocumentReferenceClaim.Subject);
   const typeCoding = codingFromValue(claims[DocumentReferenceClaim.Type])?.map((coding) => ({
@@ -13,6 +18,7 @@ export function documentReferenceFlatToFhirR4(claims: FlatClaims): FhirResource 
   }));
   return {
     resourceType: 'DocumentReference',
+    status: documentReferenceStatus(claims[DocumentReferenceClaim.Status]),
     identifier: claims[DocumentReferenceClaim.Identifier] ? [{ value: claims[DocumentReferenceClaim.Identifier] }] : undefined,
     subject: { reference: subject },
     description: claims[DocumentReferenceClaim.Description],
@@ -44,6 +50,7 @@ export function documentReferenceFlatToFhirR4(claims: FlatClaims): FhirResource 
 export function documentReferenceFhirR4ToFlat(resource: FhirResource): FlatClaims {
   const attachment = (resource.content as Array<{ attachment?: Record<string, string> }> | undefined)?.[0]?.attachment;
   return {
+    [DocumentReferenceClaim.Status]: documentReferenceStatus(resource.status),
     [DocumentReferenceClaim.Identifier]: (resource.identifier as Array<{ value?: string }> | undefined)?.[0]?.value,
     [DocumentReferenceClaim.Subject]: (resource.subject as { reference?: string } | undefined)?.reference,
     [DocumentReferenceClaim.Description]: resource.description as string | undefined,
