@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.6 - 2026-12-22
+
 - Preserve valid FHIR R4 DocumentReference status through flat-claim import and export, including superseded and entered-in-error references.
 
 ## 0.8.5 - 2026-12-17
