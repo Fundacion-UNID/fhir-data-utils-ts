@@ -54,6 +54,10 @@ description: Complete or audit migrations, claim catalogs, converters, builders,
   name comparison and complete schema validation outside these two helpers.
 - Preserve correlations by creating one claims-first row per member, party or
   component when parallel arrays would lose identity.
+- For versioned questionnaire exchange, preserve the native item and answer
+  order in indexed scalar claims. Require the exact definition canonical and
+  version when projecting responses. Clinical validation, publication, and
+  authorization remain downstream responsibilities.
 - For existing indexed R4 records, use the explicit `indexed-r4` semantic
   compatibility profile when parent Observation JSON columns must be retained.
   Do not switch that profile to the independent child graph or silently use

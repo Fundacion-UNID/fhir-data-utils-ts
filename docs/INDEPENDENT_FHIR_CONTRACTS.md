@@ -92,3 +92,11 @@ existing primary/member graph remains the owner of component panels.
 projection for absolute subject references. The supplied full URL must match
 the Composition subject exactly. It preserves clinical subject claims and
 adds only native document context; it creates no index identity or authority.
+
+## Versioned questionnaires
+
+The questionnaire converters cover explicit R4/R5 import and export of versioned
+definitions and responses. They use indexed scalar paths to preserve item and
+answer correlation. Response export requires the matching canonical definition
+version. Contained answer-list ValueSets and translation extensions are retained. Advanced SDC, questionnaire publication,
+tenant access and complete answer validation remains outside this adapter.
