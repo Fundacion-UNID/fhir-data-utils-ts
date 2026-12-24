@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.7 - 2026-12-23
+
 - Add explicit flat-claim import and export for versioned R4/R5 questionnaire definitions and submitted responses, preserving repeated groups and rejecting mismatched definition versions and unlisted inline coded answers.
 
 - Preserve valid FHIR R4 DocumentReference status through flat-claim import and export, including superseded and entered-in-error references.
