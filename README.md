@@ -443,3 +443,19 @@ full URL must match that subject; the caller supplies the resource type and id.
 The public `fhir-data-utils-ts/fixtures/fhir-ips-bundle-all-sections.json` reference asset preserves the existing HL7 IPS all-sections example used by integration tests (42 entries, 17 resource types). Its source reference is https://build.fhir.org/ig/HL7/fhir-ips/en/Bundle-bundle-ips-all-sections.json.html. It is synthetic interoperability data, not an identity or authorization grant. The package contract pins the inherited bytes so upgrades are explicit.
 
 `fhir-data-utils-ts/fhir-parameters` exports `buildFhirParametersResourceFromSearchParams` for typed native primitive choices, including repeated values. It omits missing/empty values, preserves false and zero, and rejects non-finite numbers. Operation semantics and authorization remain with the consumer.
+
+### Versioned questionnaire exchange
+
+The root entry point exposes `questionnaireFhirToFlat`, `questionnaireFlatToFhir`,
+`questionnaireResponseFhirToFlat` and `questionnaireResponseFlatToFhir`.
+Pass the FHIR release explicitly. A definition needs an absolute canonical URL
+and a version. Response export requires the matching definition claims and
+checks the version and item linkage. Indexed scalar paths retain item order,
+nesting and repeated response groups.
+
+This is a bounded exchange profile. Contained answer-list ValueSets and item translations are retained. Transport
+version and last-updated metadata are discarded on import. Other resource
+metadata and contained resource families require separate handling. Exports do not certify complete FHIR/SDC
+conformance, evaluate enablement, or establish whether a response is complete
+against clinical or organization rules. Consumers still own validation of the
+authored form, allowed answers and sharing, as well as storage and publishing.
