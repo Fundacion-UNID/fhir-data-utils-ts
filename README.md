@@ -438,6 +438,14 @@ FHIR R4 and FHIR R5. It intentionally exposes no R6 or combined R5/R6 adapter.
 
 ## Original calendar attachments in clinical Communications
 
+Use `buildAppointmentCalendarBatch(messages, release, fhirBaseUrl)` to
+package already authorized calendar bytes for clinical delivery. Each message
+supplies its version-native Communication metadata and Appointment, a
+DocumentReference ID, and the original calendar bytes. The author emits a
+FHIR batch whose Communications contain independent inner collections.
+Resource URLs use the supplied HTTPS FHIR namespace. See the
+[HL7 Bundle rules](https://hl7.org/fhir/R5/bundle.html#constraints).
+
 Use `readAppointmentCalendarOriginal(batch, release, binding)` when a
 trusted integration has authorized a particular Communication, Appointment,
 DocumentReference and subject. It selects the file within that Communication's
