@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read the exact inline calendar bytes for the selected R4 or R5 Appointment and DocumentReference within their own Communication. Reject cross-message, stale or ambiguous attachments.
+
 ## 0.8.8 - 2026-12-29
 
 - Bind the original attachments of a selected clinical invoice to the same patient and Encounter across all R4 or R5 charge references.
