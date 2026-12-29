@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Author ordered R4 and R5 Communication batches that carry supplied calendar files as DocumentReference attachments in separate inner collections.
+
 - Read the exact inline calendar bytes for the selected R4 or R5 Appointment and DocumentReference within their own Communication. Reject cross-message, stale or ambiguous attachments.
 
 ## 0.8.8 - 2026-12-29

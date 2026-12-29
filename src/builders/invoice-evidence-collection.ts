@@ -1,15 +1,15 @@
 import { documentBackedInvoiceFlatToFhir } from '../converters/convert-invoice.js'
 
+import { fhirHttpsBaseNamespace } from './fhir-https-base-namespace.js'
+
 type InvoiceProjectionInput = Parameters<typeof documentBackedInvoiceFlatToFhir>[0]
 type InvoiceProjectionVersion = Parameters<typeof documentBackedInvoiceFlatToFhir>[1]
 type CollectionInput = InvoiceProjectionInput & Readonly<{ fhirBaseUrl: string; provenanceId: string }>
 
 /** Package the derived invoice and its authorized PDF reference as an interoperable FHIR collection. */
 export function buildDocumentBackedInvoiceCollection(input: CollectionInput, version: InvoiceProjectionVersion) {
-  const base = URL.parse(input.fhirBaseUrl)
-  if (!base || base.protocol !== 'https:' || base.username || base.password || base.search || base.hash ||
-    !/^\/(?:[A-Za-z0-9._~-]+\/)*[A-Za-z0-9._~-]*$/u.test(base.pathname) ||
-    base.pathname.split('/').includes('_history')) {
+  const namespace = fhirHttpsBaseNamespace(input.fhirBaseUrl)
+  if (!namespace) {
     throw new TypeError('Invoice collection requires a versionless HTTPS FHIR base URL')
   }
   const { invoice: invoiceInput, document, provenanceId } = input
@@ -21,7 +21,6 @@ export function buildDocumentBackedInvoiceCollection(input: CollectionInput, ver
   }
 
   const { invoice, documentReference, provenance } = documentBackedInvoiceFlatToFhir(input, version)
-  const namespace = base.origin + base.pathname.replace(/\/$/u, '')
   return {
     resourceType: 'Bundle' as const,
     type: 'collection' as const,
