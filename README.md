@@ -226,6 +226,14 @@ claims depend on the profiles it actually implements.
 · [CMS eligibility transaction](https://www.cms.gov/priorities/key-initiatives/burden-reduction/administrative-simplification/transactions/health-plan-eligibility-benefit-inquiry-response)
 · [FHIR patient-animal](https://hl7.org/fhir/R4/extension-patient-animal.html)
 
+Use `readCoverageEligibilityBalances` on the authenticated response to the
+exact outstanding benefits request. The payer profile selects the currency,
+minor-unit precision, benefit codes and optional network, unit and term.
+Deductible and out-of-pocket balances preserve reported allowed and used
+amounts. The remaining amount is available when both are known. Coinsurance
+is a payer-reported term. This output describes eligibility and does not
+determine patient responsibility or authorize treatment.
+
 ### Invoices and settlement
 
 The insurer issues the premium invoice when the product and jurisdiction

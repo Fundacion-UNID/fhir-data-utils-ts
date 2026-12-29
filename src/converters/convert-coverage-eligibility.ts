@@ -217,3 +217,132 @@ export function correlateCoverageEligibilityResponse(
   }
   return claims
 }
+
+const benefitScope = ['network', 'unit', 'term'] as const
+
+type PayerBenefitProfile = Readonly<{
+  insurer: string
+  currency: string
+  minorUnitDigits: number
+  deductible: string
+  outOfPocketMaximum: string
+  coinsurance?: string
+  scope?: Readonly<Partial<Record<(typeof benefitScope)[number], string>>>
+}>
+
+type MonetaryBalance = Readonly<{ allowedMinor?: number; usedMinor?: number; remainingMinor?: number }>
+type PayerBenefitBalances = Readonly<{
+  currency: string
+  coverageInForce?: boolean
+  serviceExcluded?: boolean
+  authorizationRequired?: boolean
+  benefitPeriod?: Readonly<{ start?: string; end?: string }>
+  deductible?: MonetaryBalance
+  outOfPocketMaximum?: MonetaryBalance
+  coinsurance?: string
+}>
+
+/** Read the authenticated payer's reported benefits for the exact request. These amounts do not determine patient liability. */
+export function readCoverageEligibilityBalances(
+  request: FlatClaims,
+  requestReference: string,
+  response: FhirResource,
+  profile: PayerBenefitProfile,
+): PayerBenefitBalances {
+  const claims = correlateCoverageEligibilityResponse(request, requestReference, response)
+  const types = [profile.deductible, profile.outOfPocketMaximum, profile.coinsurance].filter(value => value !== undefined)
+  if (profile.insurer !== claims[Response.Insurer] || !purpose(requireClaim(request, Request.Purpose)).includes('benefits')
+      || !/^[A-Z]{3}$/u.test(profile.currency) || !Number.isInteger(profile.minorUnitDigits)
+      || profile.minorUnitDigits < 0 || profile.minorUnitDigits > 3 || types.length !== new Set(types).size
+      || !types.every(value => typeof value === 'string' && /^[^|\s]+\|[^|\s]+$/u.test(value))) {
+    throw new TypeError('Invalid payer benefit profile')
+  }
+
+  const start = claims[Response.BenefitPeriodStart]
+  const end = claims[Response.BenefitPeriodEnd]
+  const serviceDay = calendarDay(request[Request.ServicedDate])
+  const firstDay = calendarDay(start)
+  const lastDay = calendarDay(end)
+  if ((firstDay && lastDay && firstDay > lastDay) ||
+      (serviceDay && ((firstDay && serviceDay < firstDay) || (lastDay && serviceDay > lastDay)))) {
+    throw new TypeError('The service date is outside the payer benefit period')
+  }
+  const summary: PayerBenefitBalances = {
+    currency: profile.currency,
+    ...(claims[Response.Inforce] === undefined ? {} : { coverageInForce: optionalBoolean(claims[Response.Inforce]) }),
+    ...(claims[Response.Excluded] === undefined ? {} : { serviceExcluded: optionalBoolean(claims[Response.Excluded]) }),
+    ...(claims[Response.AuthorizationRequired] === undefined ? {} : { authorizationRequired: optionalBoolean(claims[Response.AuthorizationRequired]) }),
+    ...(start || end ? { benefitPeriod: { ...(start ? {start} : {}), ...(end ? {end} : {}) } } : {}),
+  }
+  if (!summary.coverageInForce || summary.serviceExcluded) return summary
+
+  const insurance = single(response.insurance, 'insurance')
+  const item = single(insurance.item, 'service item')
+  for (const qualifier of benefitScope) {
+    const coding = item[qualifier] === undefined ? undefined : single((item[qualifier] as Concept)?.coding, qualifier)
+    if ((coding && codingToValue(coding)) !== profile.scope?.[qualifier]) {
+      throw new TypeError('CoverageEligibilityResponse benefit scope mismatch')
+    }
+  }
+
+  const benefits = (item.benefit as Array<Record<string, unknown>> | undefined) ?? []
+  const matches = benefits.map(row => {
+    const codings = (row.type as Concept).coding ?? []
+    const matchingTypes = types.filter(type => codings.some(coding => codingToValue(coding) === type))
+    if (matchingTypes.length > 1) throw new TypeError('Ambiguous CoverageEligibilityResponse benefit')
+    return {type: matchingTypes[0], row}
+  })
+  const find = (type: string | undefined) => {
+    if (type === undefined) return undefined
+    const rows = matches.filter(candidate => candidate.type === type)
+    if (rows.length > 1) throw new TypeError('Ambiguous CoverageEligibilityResponse benefit')
+    const source = rows[0]?.row
+    return source ? {allowed: readMeasure('allowed', source), used: readMeasure('used', source)} : undefined
+  }
+  const deductible = monetaryBalance(find(profile.deductible), profile)
+  const outOfPocketMaximum = monetaryBalance(find(profile.outOfPocketMaximum), profile)
+  const coinsurance = find(profile.coinsurance)?.allowed
+  if (coinsurance !== undefined && typeof coinsurance !== 'string') {
+    throw new TypeError('The configured coinsurance benefit requires a payer-reported term')
+  }
+  return {
+    ...summary,
+    ...(deductible ? { deductible } : {}),
+    ...(outOfPocketMaximum ? { outOfPocketMaximum } : {}),
+    ...(coinsurance !== undefined ? { coinsurance } : {}),
+  }
+}
+
+function calendarDay(value: string | undefined) {
+  if (value === undefined) return undefined
+  const day = /^(\d{4}-\d{2}-\d{2})(?:T|$)/u.exec(value)?.[1]
+  const instant = day && new Date(day + 'T00:00:00Z')
+  if (!instant || !Number.isFinite(instant.getTime()) || instant.toISOString().slice(0, 10) !== day) {
+    throw new TypeError('A complete calendar date is required for the payer benefit period')
+  }
+  return day
+}
+
+function monetaryBalance(row: Readonly<{ allowed?: Measure; used?: Measure }> | undefined, profile: PayerBenefitProfile) {
+  if (!row) return undefined
+  const allowedMinor = exactMinorUnits(row.allowed, profile)
+  const usedMinor = exactMinorUnits(row.used, profile)
+  return {
+    ...(allowedMinor === undefined ? {} : { allowedMinor }),
+    ...(usedMinor === undefined ? {} : { usedMinor }),
+    ...(allowedMinor === undefined || usedMinor === undefined ? {} : { remainingMinor: Math.max(0, allowedMinor - usedMinor) }),
+  }
+}
+
+function exactMinorUnits(amount: Measure | undefined, { currency, minorUnitDigits }: PayerBenefitProfile) {
+  if (amount === undefined) return undefined
+  if (typeof amount !== 'object' || amount.currency !== currency) {
+    throw new TypeError('The payer benefit must be money in the profile currency')
+  }
+  const parts = /^(\d+)(?:\.(\d+))?$/u.exec(String(amount.value))
+  const fraction = parts?.[2] ?? ''
+  if (!parts || fraction.length > minorUnitDigits) throw new TypeError('The payer benefit amount exceeds the supported precision')
+  const result = Number(parts[1] + fraction.padEnd(minorUnitDigits, '0'))
+  if (!Number.isSafeInteger(result)) throw new TypeError('The payer benefit amount exceeds the supported precision')
+  return result
+}
