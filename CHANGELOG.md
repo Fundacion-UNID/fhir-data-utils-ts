@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Bind the original attachments of a selected clinical invoice to the same patient and Encounter across all R4 or R5 charge references.
-
 ## 0.8.8 - 2026-12-29
+
+- Bind the original attachments of a selected clinical invoice to the same patient and Encounter across all R4 or R5 charge references.
 
 - Correlate a completed R4 or R5 Encounter to an exact resource version, patient, provider and originating service request before using its actual period as billing evidence.
 
