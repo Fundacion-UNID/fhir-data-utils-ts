@@ -1,4 +1,4 @@
-// Flow contract: read both exact inline invoice originals from the authenticated collection for the expected issuer, buyer and document references. Reject ambiguous or off-scope records before delivery. When an appended document is requested, bind it to the exact PDF reference and reject missing, ambiguous or off-scope evidence.
+// Flow contract: read both exact inline invoice originals from the authenticated collection for the expected issuer, buyer, subject when selected, and document references. Reject ambiguous or off-scope records before delivery. When an appended document is requested, bind it to the exact PDF reference and reject missing, ambiguous or off-scope evidence.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as converters from '../dist/converters/index.js'
@@ -23,6 +23,17 @@ test('recovers PDF and UBL bytes, scoped to the paid invoice rather than resourc
   const originals = read(ublDocument, invoice, pdfDocument, document('unrelated', [attach('application/pdf', 'other')]))
   assert.equal(Buffer.from(originals.pdf).toString('utf8'), pdf)
   assert.equal(Buffer.from(originals.ubl).toString('utf8'), ubl)
+})
+
+test('requires the independently selected clinical subject even when the billing recipient matches', () => {
+  const clinical = {...binding, subjectReference: subject.reference}
+  const selected = collection(invoice, pdfDocument, ublDocument)
+  const foreignSubject = {reference: 'Patient/another-person-with-the-same-billing-recipient'}
+  const foreign = collection(...[invoice, pdfDocument, ublDocument].map(resource => ({...resource, subject: foreignSubject})))
+  assert.equal(Buffer.from(converters.readIssuedInvoiceCollection(clinical, selected).pdf).toString(), pdf)
+  assert.throws(() => converters.readIssuedInvoiceCollection(clinical, foreign), /expected subject/i)
+  assert.throws(() => converters.readIssuedInvoiceCollection({...clinical, subjectReference: ' '}, selected), /binding/i)
+  assert.equal(Buffer.from(converters.readIssuedInvoiceCollection(binding, foreign).pdf).toString(), pdf)
 })
 
 test('rejects another buyer or seller, duplicates, unbound subjects and linked or malformed originals', () => {
