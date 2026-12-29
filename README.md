@@ -270,7 +270,11 @@ the exact PDF and UBL bytes for a known issuer and recipient. A caller that
 expects a separate receipt supplies `appendedDocument` with its identifier
 and media type. The reader requires a current document for the same subject
 with an `appends` relationship to the unambiguous PDF resource. It returns
-the original bytes without interpreting the payment status.
+the original bytes without interpreting the payment status. For an invoice
+for one selected encounter, `encounter` takes its relative resource reference
+and the FHIR release. Every invoice line must reference a ChargeItem in
+the collection for that same subject and encounter. The reader uses
+`ChargeItem.context` in R4 or `ChargeItem.encounter` in R5.
 
 The insurer adjudicates claims and the payment provider reports settlement.
 Use `correlateCompletedClaimAdjudication` on a trusted payer response to
