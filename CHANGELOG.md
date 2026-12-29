@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.8 - 2026-12-29
+
 - Read exact payer-reported deductible and out-of-pocket balances, and explicitly mapped coinsurance terms, after correlating a FHIR eligibility response. Keep missing balances unknown and require an approved benefit scope and currency.
 
 - Recover an explicitly bound invoice attachment such as a payment receipt, preserving exact bytes and rejecting ambiguous or off-scope PDF links.
