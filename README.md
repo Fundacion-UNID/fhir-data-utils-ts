@@ -245,6 +245,13 @@ exporting agent. A downstream verifier checks the proof against the issued
 originals. The FHIR projection carries no assertion that the issuer signed its
 JSON.
 
+Use `readIssuedInvoiceCollection` on an authenticated R4 collection to recover
+the exact PDF and UBL bytes for a known issuer and recipient. A caller that
+expects a separate receipt supplies `appendedDocument` with its identifier
+and media type. The reader requires a current document for the same subject
+with an `appends` relationship to the unambiguous PDF resource. It returns
+the original bytes without interpreting the payment status.
+
 The insurer adjudicates claims and the payment provider reports settlement.
 Use `correlateCompletedClaimAdjudication` on a trusted payer response to
 match the submitted claim, patient and insurer. The projection preserves

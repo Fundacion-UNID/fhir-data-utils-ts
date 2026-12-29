@@ -8,15 +8,21 @@ type IssuedInvoiceBinding = Readonly<{
   recipientReference: string
   pdfIdentifier: string
   ublIdentifier: string
+  appendedDocument?: Readonly<{ identifier: string; mediaType: string }>
 }>
 
-/** Reads two original byte streams from a trusted, already authenticated FHIR collection. */
+/** Reads exact originals and an explicitly requested appended document from a trusted, already authenticated FHIR collection. */
 export function readIssuedInvoiceCollection(binding: IssuedInvoiceBinding, bundle: FhirBundle): Readonly<{
   pdf: Uint8Array
   ubl: Uint8Array
+  appendedDocument?: Uint8Array
 }> {
-  if (bundle.type !== 'collection' || Object.values(binding).some(value => typeof value !== 'string' || !value.trim()) ||
-      binding.pdfIdentifier === binding.ublIdentifier) {
+  const { appendedDocument, ...invoiceBinding } = binding
+  if (bundle.type !== 'collection' || Object.values(invoiceBinding).some(value => !nonEmptyString(value)) ||
+      binding.pdfIdentifier === binding.ublIdentifier ||
+      (appendedDocument !== undefined && (!isPlainObject(appendedDocument) ||
+        !nonEmptyString(appendedDocument.identifier) || !nonEmptyString(appendedDocument.mediaType) ||
+        appendedDocument.identifier === binding.pdfIdentifier || appendedDocument.identifier === binding.ublIdentifier))) {
     throw new TypeError('Invalid issued invoice collection binding')
   }
   const resources = readBundleResources(bundle)
@@ -28,10 +34,24 @@ export function readIssuedInvoiceCollection(binding: IssuedInvoiceBinding, bundl
   }
   const subject = reference(invoice.subject)
   if (!subject) throw new TypeError('Expected a subject on the issued invoice')
-  return {
-    pdf: readInlineOriginal(resources, subject, binding.pdfIdentifier, 'application/pdf'),
-    ubl: readInlineOriginal(resources, subject, binding.ublIdentifier, 'application/xml'),
+  const pdf = findBoundDocument(resources, subject, binding.pdfIdentifier)
+  const ubl = findBoundDocument(resources, subject, binding.ublIdentifier)
+  const originals = { pdf: readInlineOriginal(pdf, 'application/pdf'), ubl: readInlineOriginal(ubl, 'application/xml') }
+  if (!appendedDocument) return originals
+
+  const appended = findBoundDocument(resources, subject, appendedDocument.identifier)
+  const relations = Array.isArray(appended.relatesTo)
+    ? appended.relatesTo.filter(relation => isPlainObject(relation) && relation.code === 'appends') : []
+  if (!nonEmptyString(pdf.id) || appended === pdf || relations.length !== 1 ||
+      reference(relations[0].target) !== `DocumentReference/${pdf.id}` ||
+      resources.some(resource => resource !== pdf && resource.resourceType === 'DocumentReference' && resource.id === pdf.id)) {
+    throw new TypeError('Expected the appended document to refer to the exact invoice PDF')
   }
+  return { ...originals, appendedDocument: readInlineOriginal(appended, appendedDocument.mediaType) }
+}
+
+function nonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && !!value.trim()
 }
 
 function hasIdentifier(resource: FhirResource, expected: string): boolean {
@@ -42,12 +62,16 @@ function reference(value: unknown): string | undefined {
   return isPlainObject(value) && typeof value.reference === 'string' && value.reference.trim() ? value.reference : undefined
 }
 
-function readInlineOriginal(resources: readonly FhirResource[], subject: string, identifier: string, mediaType: string): Uint8Array {
+function findBoundDocument(resources: readonly FhirResource[], subject: string, identifier: string): FhirResource {
   const documents = resources.filter(resource => resource.resourceType === 'DocumentReference' && hasIdentifier(resource, identifier))
   const document = documents[0]
   if (documents.length !== 1 || document.status !== 'current' || reference(document.subject) !== subject) {
     throw new TypeError('Invoice document binding did not resolve to one current DocumentReference')
   }
+  return document
+}
+
+function readInlineOriginal(document: FhirResource, mediaType: string): Uint8Array {
   const attachments = Array.isArray(document.content) ? document.content.flatMap(item => {
     const attachment = isPlainObject(item) ? item.attachment : undefined
     return isPlainObject(attachment) && attachment.contentType === mediaType ? [attachment] : []

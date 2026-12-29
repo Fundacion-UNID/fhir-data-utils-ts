@@ -100,3 +100,12 @@ definitions and responses. They use indexed scalar paths to preserve item and
 answer correlation. Response export requires the matching canonical definition
 version. Contained answer-list ValueSets and translation extensions are retained. Advanced SDC, questionnaire publication,
 tenant access and complete answer validation remains outside this adapter.
+
+### Issued invoice original evidence
+
+`readIssuedInvoiceCollection` reads issued R4 Invoice collections scoped to
+explicit issuer and recipient references. The PDF and UBL are exact inline
+originals. An explicitly identified appended document, such as a payment
+receipt, is returned separately when its current DocumentReference shares
+the invoice subject and appends the unique PDF reference. The consumer
+authenticates the source and determines the business meaning of the receipt.

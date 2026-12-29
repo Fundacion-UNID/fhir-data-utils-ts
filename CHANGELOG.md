@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Recover an explicitly bound invoice attachment such as a payment receipt, preserving exact bytes and rejecting ambiguous or off-scope PDF links.
 - Read exact PDF and UBL attachments from an authenticated issued Invoice collection with explicit issuer, recipient and document bindings.
 
 - Read separate patient and insurer amounts from a completed adjudication using an explicit payer and currency profile. Reject missing, overlapping or ambiguous totals.

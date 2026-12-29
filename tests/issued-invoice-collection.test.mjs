@@ -1,4 +1,4 @@
-// Flow contract: read both exact inline invoice originals from the authenticated collection for the expected issuer, buyer and document references. Reject ambiguous or off-scope records before delivery.
+// Flow contract: read both exact inline invoice originals from the authenticated collection for the expected issuer, buyer and document references. Reject ambiguous or off-scope records before delivery. When an appended document is requested, bind it to the exact PDF reference and reject missing, ambiguous or off-scope evidence.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as converters from '../dist/converters/index.js'
@@ -37,4 +37,30 @@ test('rejects another buyer or seller, duplicates, unbound subjects and linked o
     [{attachment: {contentType: 'application/xml', data: 'not base64'}}]]) {
     assert.throws(() => read(invoice, pdfDocument, {...ublDocument, content}), /inline invoice original/i)
   }
+})
+
+test('recovers an explicitly bound appended document as exact bytes', () => {
+  const appendedDocument = {identifier: 'receipt-1', mediaType: 'application/json'}
+  const pdfWithId = {...pdfDocument, id: 'invoice-pdf'}
+  const bytes = '{"paymentStatus":"paid"}\n'
+  const appends = {code: 'appends', target: {reference: 'DocumentReference/invoice-pdf'}}
+  const receipt = {...document(appendedDocument.identifier, [attach(appendedDocument.mediaType, bytes)]),
+    id: 'receipt', relatesTo: [appends]}
+  const recover = (...otherResources) => converters.readIssuedInvoiceCollection(
+    {...binding, appendedDocument}, collection(invoice, ublDocument, pdfWithId, ...otherResources))
+  const recovered = recover(receipt)
+  assert.equal(Buffer.from(recovered.appendedDocument).toString('utf8'), bytes)
+  assert.equal(Buffer.from(recovered.pdf).toString('utf8'), pdf)
+  assert.equal(Buffer.from(recovered.ubl).toString('utf8'), ubl)
+  assert.throws(() => recover(), /document binding/i)
+  assert.throws(() => recover(receipt, receipt), /document binding/i)
+  assert.throws(() => recover({...receipt, subject: {reference: 'Patient/other'}}), /document binding/i)
+  for (const invalidReceipt of [
+    {...receipt, relatesTo: [ {...appends, target: {reference: 'DocumentReference/other'}} ]},
+    {...receipt, relatesTo: [appends, appends]},
+    {...receipt, relatesTo: [{...appends, code: 'signs'}]},
+    {...receipt, id: pdfWithId.id},
+  ]) assert.throws(() => recover(invalidReceipt), /appended document/i)
+  assert.throws(() => recover(receipt, {...pdfWithId, identifier: [{value: 'unrelated'}]}), /appended document/i)
+  assert.throws(() => recover({...receipt, content: [attach('text/plain', bytes)]}), /inline invoice original/i)
 })
