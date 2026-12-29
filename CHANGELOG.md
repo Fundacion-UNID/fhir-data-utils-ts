@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Project the authenticated payer's final patient and insurer amounts in exact minor units for reconciliation.
+
 ## 0.8.8 - 2026-12-29
 
 - Build an R4 or R5 invoice collection with resolvable invoice, original PDF and export provenance references.

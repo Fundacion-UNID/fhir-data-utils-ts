@@ -1,5 +1,6 @@
 // Copyright 2026 Conéctate Soluciones y Aplicaciones SL under the Apache License, Version 2.0.
 import { isPlainObject, type FhirResource } from './convert-shared.js'
+import { exactPayerMinorUnits } from './payer-money.js'
 
 type ClaimCorrelation = Readonly<{ claim: string; patient: string; insurer: string }>
 type AdjudicationTotal = Readonly<{
@@ -78,4 +79,19 @@ export function readCompletedClaimResponsibilities(
 function hasCategory(total: AdjudicationTotal, coding: AdjudicationCoding): boolean {
   return Array.isArray(total.category.coding) && total.category.coding.some(value =>
     isPlainObject(value) && value.system === coding.system && value.code === coding.code)
+}
+
+/** Projects final payer amounts in the agreed currency for exact reconciliation. */
+export function readCompletedClaimResponsibilitiesInMinorUnits(
+  expected: ClaimCorrelation,
+  response: FhirResource,
+  profile: PayerResponsibilityProfile & Readonly<{minorUnitDigits: number}>,
+) {
+  const {patientResponsibility, insurerResponsibility} = readCompletedClaimResponsibilities(expected, response, profile)
+  return {
+    ...expected,
+    currency: profile.currency,
+    patientResponsibilityMinor: exactPayerMinorUnits(patientResponsibility.value, profile.minorUnitDigits),
+    insurerResponsibilityMinor: exactPayerMinorUnits(insurerResponsibility.value, profile.minorUnitDigits),
+  }
 }

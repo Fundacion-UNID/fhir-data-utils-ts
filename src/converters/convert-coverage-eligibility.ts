@@ -1,6 +1,7 @@
 import { CoverageEligibilityRequestClaim as Request, CoverageEligibilityResponseClaim as Response } from '../claims/coverage-eligibility-claims.js'
 import { codingFromValue, codingToValue, isPlainObject, referenceToValue, requireClaim } from './convert-shared.js'
 import type { FhirResource, FlatClaims } from './convert-shared.js'
+import { exactPayerMinorUnits } from './payer-money.js'
 
 type NativeReference = { reference?: string }
 type Concept = { coding?: Array<{ system?: string; code?: string }> }
@@ -339,10 +340,5 @@ function exactMinorUnits(amount: Measure | undefined, { currency, minorUnitDigit
   if (typeof amount !== 'object' || amount.currency !== currency) {
     throw new TypeError('The payer benefit must be money in the profile currency')
   }
-  const parts = /^(\d+)(?:\.(\d+))?$/u.exec(String(amount.value))
-  const fraction = parts?.[2] ?? ''
-  if (!parts || fraction.length > minorUnitDigits) throw new TypeError('The payer benefit amount exceeds the supported precision')
-  const result = Number(parts[1] + fraction.padEnd(minorUnitDigits, '0'))
-  if (!Number.isSafeInteger(result)) throw new TypeError('The payer benefit amount exceeds the supported precision')
-  return result
+  return exactPayerMinorUnits(amount.value, minorUnitDigits)
 }
