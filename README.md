@@ -436,6 +436,23 @@ its content; neither field grants permission by itself.
 The package exposes separate `CommunicationRequest` projections for published
 FHIR R4 and FHIR R5. It intentionally exposes no R6 or combined R5/R6 adapter.
 
+## Original calendar attachments in clinical Communications
+
+Use `readAppointmentCalendarOriginal(batch, release, binding)` when a
+trusted integration has authorized a particular Communication, Appointment,
+DocumentReference and subject. It selects the file within that Communication's
+inner FHIR Bundle. The Appointment references the DocumentReference through
+`supportingInformation`. The DocumentReference points back to the Appointment
+through `context.related` in R4 or `context` in R5. See the
+[HL7 R4 DocumentReference](https://hl7.org/fhir/R4/documentreference-definitions.html)
+and [HL7 R5 DocumentReference](https://hl7.org/fhir/R5/documentreference-definitions.html).
+
+The result contains the exact inline `text/calendar` bytes. The reader checks
+the declared size when present and rejects ambiguous attachments and external
+URLs. The integration remains responsible for current read and delivery
+authorization, document digest and issuer evidence, and the decision to file
+the document in an index.
+
 ## Clinical documents and Encounter journeys
 
 The `clinical-resource-view` subpath exports
