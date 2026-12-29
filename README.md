@@ -202,7 +202,11 @@ the service. Given the authenticated payer's
 native response, import it with
 `correlateCoverageEligibilityResponse(requestClaims, requestReference, response)`.
 This accepts a complete active answer for the same request, patient, payer,
-coverage, purpose and service. Transport authorization and reference
+coverage, purpose and service. For a request for one service date, an explicit
+response date must match. A response period matches when both date-only bounds
+equal that day. A payer may omit the service date and correlate through the
+exact request reference. The benefit period describes the limits and remains
+separate from the service day. Transport authorization and reference
 normalization belong to the payer adapter.
 
 In the [executable example](tests/insurance-projection.test.mjs), the insurer

@@ -200,6 +200,7 @@ export function correlateCoverageEligibilityResponse(
   if (!requestReference || claims[Response.Request] !== requestReference) {
     throw new TypeError('CoverageEligibilityResponse request reference mismatch')
   }
+  correlateServiceDate(request[Request.ServicedDate], response)
   const correlation = [
     [Request.Patient, Response.Patient],
     [Request.Insurer, Response.Insurer],
@@ -217,6 +218,18 @@ export function correlateCoverageEligibilityResponse(
     throw new TypeError('CoverageEligibilityResponse purpose mismatch')
   }
   return claims
+}
+
+function correlateServiceDate(requestedDate: string | undefined, response: FhirResource) {
+  const { servicedDate, servicedPeriod } = response
+  if (requestedDate === undefined || (servicedDate === undefined && servicedPeriod === undefined)) return
+  const matches = servicedPeriod === undefined
+    ? servicedDate === requestedDate
+    : servicedDate === undefined && isPlainObject(servicedPeriod)
+      && servicedPeriod.start === requestedDate && servicedPeriod.end === requestedDate
+  if (!matches || calendarDay(requestedDate) !== requestedDate) {
+    throw new TypeError('CoverageEligibilityResponse service date mismatch')
+  }
 }
 
 const benefitScope = ['network', 'unit', 'term'] as const
