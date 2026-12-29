@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read separate patient and insurer amounts from a completed adjudication using an explicit payer and currency profile. Reject missing, overlapping or ambiguous totals.
+
 - Correlate completed FHIR claim adjudications to the exact claim, patient and insurer before exposing payer-reported amounts.
 
 

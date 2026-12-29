@@ -44,3 +44,38 @@ function readAdjudicationTotal(value: unknown): AdjudicationTotal {
   }
   return { category, amount: { value: amount.value, currency: amount.currency } }
 }
+
+type AdjudicationCoding = Readonly<{system: string; code: string}>
+type PayerResponsibilityProfile = Readonly<{
+  insurer: string
+  currency: string
+  patient: AdjudicationCoding
+  insurerTotal: AdjudicationCoding
+}>
+
+/** Reads distinct amounts from the server-selected payer profile and a completed claim response. */
+export function readCompletedClaimResponsibilities(
+  expected: ClaimCorrelation,
+  response: FhirResource,
+  profile: PayerResponsibilityProfile,
+): ClaimCorrelation & Readonly<{
+  patientResponsibility: AdjudicationTotal['amount']
+  insurerResponsibility: AdjudicationTotal['amount']
+}> {
+  if (profile.insurer !== expected.insurer || !/^[A-Z]{3}$/.test(profile.currency)) {
+    throw new TypeError('Claim responsibility profile must bind the insurer and currency')
+  }
+  const {totals} = correlateCompletedClaimAdjudication(expected, response)
+  const patient = totals.filter(total => hasCategory(total, profile.patient))
+  const insurer = totals.filter(total => hasCategory(total, profile.insurerTotal))
+  if (patient.length !== 1 || insurer.length !== 1 || patient[0] === insurer[0] ||
+      [patient[0], insurer[0]].some(total => total.amount.currency !== profile.currency || total.amount.value < 0)) {
+    throw new TypeError('Claim responsibility totals must be distinct, unambiguous nonnegative amounts in the profile currency')
+  }
+  return {...expected, patientResponsibility: patient[0].amount, insurerResponsibility: insurer[0].amount}
+}
+
+function hasCategory(total: AdjudicationTotal, coding: AdjudicationCoding): boolean {
+  return Array.isArray(total.category.coding) && total.category.coding.some(value =>
+    isPlainObject(value) && value.system === coding.system && value.code === coding.code)
+}

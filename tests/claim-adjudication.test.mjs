@@ -43,3 +43,36 @@ test('rejects missing totals, malformed money and absent category codes', () => 
     assert.throws(() => correlate({ ...response, total: [total] }), /adjudication total/i)
   }
 })
+
+const payerSystem = 'https://example.org/fhir/CodeSystem/test-payer-totals'
+const patientCode = {system: payerSystem, code: 'member-due'}
+const insurerCode = {system: payerSystem, code: 'plan-due'}
+const profile = {insurer: expected.insurer, currency: 'USD', patient: patientCode, insurerTotal: insurerCode}
+const total = (coding, value, currency = 'USD') => ({category: {coding: [coding]}, amount: {value, currency}})
+const responsibilities = (value, mapping = profile) => converters.readCompletedClaimResponsibilities(expected, value, mapping)
+
+test('uses explicit final payer totals for deductible, coinsurance and an exhausted out-of-pocket limit', () => {
+  for (const [patientAmount, insurerAmount] of [[1000, 0], [360, 640], [0, 1000]]) {
+    const result = responsibilities({...response, total: [
+      ...response.total, total(patientCode, patientAmount), total(insurerCode, insurerAmount),
+    ]})
+    assert.deepEqual(result, {
+      ...expected,
+      patientResponsibility: {value: patientAmount, currency: 'USD'},
+      insurerResponsibility: {value: insurerAmount, currency: 'USD'},
+    })
+  }
+})
+
+test('does not fall back to payment, estimated totals, an unbound profile or ambiguous amounts', () => {
+  const patient = total(patientCode, 360)
+  const insurer = total(insurerCode, 640)
+  const final = {...response, total: [patient, insurer]}
+  for (const totals of [[insurer], [patient, patient, insurer], [patient, total(insurerCode, 640, 'CAD')],
+    [total(patientCode, -360), insurer], [{category: {coding: [patientCode, insurerCode]}, amount: {value: 360, currency: 'USD'}}]]) {
+    assert.throws(() => responsibilities({...final, total: totals}), /responsibility totals/i)
+  }
+  assert.throws(() => responsibilities(response), /responsibility totals/i)
+  assert.throws(() => responsibilities({...final, use: 'predetermination'}), /completed claim/i)
+  assert.throws(() => responsibilities(final, {...profile, insurer: 'Organization/other'}), /profile/i)
+})
