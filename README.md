@@ -253,6 +253,14 @@ exporting agent. A downstream verifier checks the proof against the issued
 originals. The FHIR projection carries no assertion that the issuer signed its
 JSON.
 
+Use `buildDocumentBackedInvoiceCollection` from `fhir-data-utils-ts/builders`
+to return the invoice, PDF reference and provenance in one R4 or R5 collection.
+Supply the FHIR resource namespace for the selected version and a provenance
+resource id. The caller authorizes the original PDF endpoint and supplies the
+correct source identifier. Attach the collection using the requested FHIR version.
+[HL7 FHIR R4 Bundle](https://hl7.org/fhir/R4/bundle.html)
+· [HL7 FHIR R5 Bundle](https://hl7.org/fhir/R5/bundle.html)
+
 Use `readIssuedInvoiceCollection` on an authenticated R4 collection to recover
 the exact PDF and UBL bytes for a known issuer and recipient. A caller that
 expects a separate receipt supplies `appendedDocument` with its identifier
