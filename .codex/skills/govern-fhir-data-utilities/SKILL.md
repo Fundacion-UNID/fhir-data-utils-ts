@@ -123,6 +123,10 @@ description: Complete or audit migrations, claim catalogs, converters, builders,
   downstream libraries. Arbitrary files are DocumentReference entries in the
   inner Bundle, never a second direct Communication attachment. Direct
   flat-claim CRUD is an internal persistence boundary, not this wire format.
+- Use `buildDocumentBackedInvoiceCollection` to export the derived Invoice,
+  authorized PDF reference and separate export Provenance together. The
+  caller owns the version-specific FHIR namespace and PDF authorization.
+  Keep the issuer's original signature with its source evidence.
 - Read issued invoice evidence with `readIssuedInvoiceCollection` after the
   caller authenticates the R4 collection. An expected appended attachment
   requires its own identifier and media type and an unambiguous `appends`
