@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check an explicitly selected clinical subject independently of the billing recipient when reading issued invoice originals.
+
 - Project the authenticated payer's final patient and insurer amounts in exact minor units for reconciliation.
 
 ## 0.8.8 - 2026-12-29

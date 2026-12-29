@@ -6,6 +6,7 @@ type IssuedInvoiceBinding = Readonly<{
   invoiceIdentifier: string
   issuerReference: string
   recipientReference: string
+  subjectReference?: string
   pdfIdentifier: string
   ublIdentifier: string
   appendedDocument?: Readonly<{ identifier: string; mediaType: string }>
@@ -17,8 +18,9 @@ export function readIssuedInvoiceCollection(binding: IssuedInvoiceBinding, bundl
   ubl: Uint8Array
   appendedDocument?: Uint8Array
 }> {
-  const { appendedDocument, ...invoiceBinding } = binding
+  const { appendedDocument, subjectReference, ...invoiceBinding } = binding
   if (bundle.type !== 'collection' || Object.values(invoiceBinding).some(value => !nonEmptyString(value)) ||
+      (subjectReference !== undefined && !nonEmptyString(subjectReference)) ||
       binding.pdfIdentifier === binding.ublIdentifier ||
       (appendedDocument !== undefined && (!isPlainObject(appendedDocument) ||
         !nonEmptyString(appendedDocument.identifier) || !nonEmptyString(appendedDocument.mediaType) ||
@@ -34,6 +36,9 @@ export function readIssuedInvoiceCollection(binding: IssuedInvoiceBinding, bundl
   }
   const subject = reference(invoice.subject)
   if (!subject) throw new TypeError('Expected a subject on the issued invoice')
+  if (subjectReference !== undefined && subject !== subjectReference) {
+    throw new TypeError('The issued invoice does not match the expected subject')
+  }
   const pdf = findBoundDocument(resources, subject, binding.pdfIdentifier)
   const ubl = findBoundDocument(resources, subject, binding.ublIdentifier)
   const originals = { pdf: readInlineOriginal(pdf, 'application/pdf'), ubl: readInlineOriginal(ubl, 'application/xml') }
