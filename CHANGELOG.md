@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Correlate a completed R4 or R5 Encounter to an exact resource version, patient, provider and originating service request before using its actual period as billing evidence.
+
 - Reject an explicit payer service date or period that conflicts with the date of the correlated eligibility request.
 
 - Check an explicitly selected clinical subject independently of the billing recipient when reading issued invoice originals.
