@@ -212,14 +212,18 @@ the response. The answer separately indicates whether prior authorization is
 required. Diagnosis, tariffs, other benefits, exclusions and adjudication
 can affect the member's final amount.
 
-FHIR R4 and R5 provide the transport data model. A US human-health adapter may
-use the applicable Da Vinci guides for payer data access, coverage
-requirements, supporting documentation, prior authorization and estimates.
+At a US payer boundary, use the applicable eligibility transport, such as
+X12 270/271, and correlate the response before applying it to a service.
+Da Vinci Coverage Requirements Discovery (CRD) identifies requirements.
+Documentation Templates and Rules (DTR) collects supporting information and
+Prior Authorization Support (PAS) exchanges prior authorization where required.
+Payer Data Exchange (PDex) addresses supported payer-data access use cases.
 An animal-health adapter can use the standard FHIR patient-animal extension
 and the local payer's service codes and authentication. Its conformance
 claims depend on the profiles it actually implements.
 [Da Vinci PDex](https://hl7.org/fhir/us/davinci-pdex/PDexImplementationActorsInteractionsDataPayloadsandMethods.html)
-· [Da Vinci CRD](https://hl7.org/fhir/us/davinci-crd/en/usecases.html)
+· [Da Vinci CRD, DTR and PAS](https://hl7.org/fhir/us/davinci-crd/STU2.1/burden.html)
+· [CMS eligibility transaction](https://www.cms.gov/priorities/key-initiatives/burden-reduction/administrative-simplification/transactions/health-plan-eligibility-benefit-inquiry-response)
 · [FHIR patient-animal](https://hl7.org/fhir/R4/extension-patient-animal.html)
 
 ### Invoices and settlement
@@ -233,6 +237,13 @@ shared model with jurisdiction-specific specializations.
 [Schema.org Invoice](https://schema.org/Invoice)
 · [Peppol BIS Billing](https://docs.peppol.eu/poacc/billing/3.0/)
 · [Peppol PINT](https://docs.peppol.eu/poac/pint/)
+
+For R4 or R5 export, `documentBackedInvoiceFlatToFhir` projects invoice totals
+from canonical claims and creates a `DocumentReference` for the authorized PDF
+URL. `Provenance` connects the projection and its source and identifies the
+exporting agent. A downstream verifier checks the proof against the issued
+originals. The FHIR projection carries no assertion that the issuer signed its
+JSON.
 
 The insurer adjudicates claims and the payment provider reports settlement.
 Use FHIR `ClaimResponse` for adjudication, `PaymentNotice` where a payment

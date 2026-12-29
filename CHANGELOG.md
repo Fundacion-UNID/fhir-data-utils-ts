@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Project document-backed invoice totals to FHIR R4 and R5 and link the authorized original PDF via DocumentReference and Provenance.
+
+
 ## 0.8.7 - 2026-12-23
 
 - Add explicit flat-claim import and export for versioned R4/R5 questionnaire definitions and submitted responses, preserving repeated groups and rejecting mismatched definition versions and unlisted inline coded answers.
