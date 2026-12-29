@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.8 - 2026-12-29
+
 - Correlate a completed R4 or R5 Encounter to an exact resource version, patient, provider and originating service request before using its actual period as billing evidence.
 
 - Reject an explicit payer service date or period that conflicts with the date of the correlated eligibility request.
@@ -9,8 +11,6 @@
 - Check an explicitly selected clinical subject independently of the billing recipient when reading issued invoice originals.
 
 - Project the authenticated payer's final patient and insurer amounts in exact minor units for reconciliation.
-
-## 0.8.8 - 2026-12-29
 
 - Build an R4 or R5 invoice collection with resolvable invoice, original PDF and export provenance references.
 
