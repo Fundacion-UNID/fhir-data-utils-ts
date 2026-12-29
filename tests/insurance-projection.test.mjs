@@ -1,4 +1,4 @@
-// Flow contract: insurance converters preserve typed coverage and correlate the exact payer response. Reported financial balances require the selected payer coding, currency and benefit scope.
+// Flow contract: insurance converters preserve typed coverage and correlate the exact payer response. An explicit service date must agree with the request. Reported financial balances require the selected payer coding, currency and benefit scope.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CoverageClaim, ContractClaim, InsurancePlanClaim } from '../dist/claims/index.js'
@@ -129,6 +129,19 @@ test('preserves payer eligibility, authorization and allowed or used amounts for
   assert.throws(() => correlateCoverageEligibilityResponse({ ...query, [Q.Coverage]: 'Coverage/other' }, response[A.Request], answer), /coverage/i)
   assert.throws(() => correlateCoverageEligibilityResponse(query, 'CoverageEligibilityRequest/other', answer), /request/i)
   assert.throws(() => correlateCoverageEligibilityResponse(query, response[A.Request], { ...answer, outcome: 'partial' }), /complete/i)
+  const serviceDay = query[Q.ServicedDate]
+  const sameDay = {start: serviceDay, end: serviceDay}
+  const correlate = fields => compact(correlateCoverageEligibilityResponse(query, response[A.Request], { ...answer, ...fields }))
+  assert.deepEqual(correlate({servicedDate: serviceDay}), benefits)
+  assert.deepEqual(correlate({servicedPeriod: sameDay}), benefits)
+  for (const fields of [
+    {servicedDate: '2026-11-27'},
+    {servicedPeriod: {start: '2026-11-27', end: serviceDay}},
+    {servicedPeriod: {start: serviceDay}},
+    {servicedDate: serviceDay, servicedPeriod: sameDay},
+  ]) {
+    assert.throws(() => correlate(fields), /service date/i)
+  }
   const codes = 'https://payer.example.test/benefits'
   const deductible = codes + '|deductible'
   const outOfPocketMaximum = codes + '|out-of-pocket-maximum'
