@@ -273,6 +273,9 @@ Use `correlateCompletedClaimAdjudication` on a trusted payer response to
 match the submitted claim, patient and insurer. The projection preserves
 coded payer totals. `readCompletedClaimResponsibilities` selects separate
 patient and insurer amounts using the agreed payer coding and currency.
+Use `readCompletedClaimResponsibilitiesInMinorUnits` when the billing
+adapter requires integer amounts. It applies the configured currency
+precision and rejects values that would require rounding.
 The reported insurer responsibility can be reconciled against a separate
 settlement record. Da Vinci PAS prior authorization and
 estimates are separate from adjudication and settlement.

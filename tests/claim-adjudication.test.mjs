@@ -1,4 +1,4 @@
-// Flow contract: only a completed adjudication for the exact submitted claim, patient and payer can supply invoice totals. Prior authorization and estimated costs never establish a final claim result.
+// Flow contract: only a completed adjudication for the exact submitted claim, patient and payer can supply invoice totals. Preserve exact minor units and explicit zeroes. Prior authorization and estimated costs never establish a final claim result.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as converters from '../dist/converters/index.js'
@@ -75,4 +75,23 @@ test('does not fall back to payment, estimated totals, an unbound profile or amb
   assert.throws(() => responsibilities(response), /responsibility totals/i)
   assert.throws(() => responsibilities({...final, use: 'predetermination'}), /completed claim/i)
   assert.throws(() => responsibilities(final, {...profile, insurer: 'Organization/other'}), /profile/i)
+})
+
+test('projects exact minor units from the final payer responsibilities without rounding', () => {
+  const projected = (patient, insurer, currency = 'USD', minorUnitDigits = 2) =>
+    converters.readCompletedClaimResponsibilitiesInMinorUnits(expected, {...response, total: [
+      total(patientCode, patient, currency), total(insurerCode, insurer, currency),
+    ]}, {...profile, currency, minorUnitDigits})
+
+  assert.deepEqual(projected(60.07, 240.03), {
+    ...expected, currency: 'USD', patientResponsibilityMinor: 6007, insurerResponsibilityMinor: 24003,
+  })
+  assert.deepEqual(projected(0, 900, 'JPY', 0), {
+    ...expected, currency: 'JPY', patientResponsibilityMinor: 0, insurerResponsibilityMinor: 900,
+  })
+  assert.equal(projected(1.001, 2, 'KWD', 3).patientResponsibilityMinor, 1001)
+  assert.throws(() => projected(1.001, 2), /precision/i)
+  assert.throws(() => projected(100_000_000_000_000, 1), /precision/i)
+  assert.throws(() => projected(1, 2, 'USD', -1), /precision/i)
+  assert.throws(() => projected(1, 2, 'USD', 1.5), /precision/i)
 })
