@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Build an R4 or R5 invoice collection with resolvable invoice, original PDF and export provenance references.
-
 ## 0.8.8 - 2026-12-29
+
+- Build an R4 or R5 invoice collection with resolvable invoice, original PDF and export provenance references.
 
 - Read exact payer-reported deductible and out-of-pocket balances, and explicitly mapped coinsurance terms, after correlating a FHIR eligibility response. Keep missing balances unknown and require an approved benefit scope and currency.
 
