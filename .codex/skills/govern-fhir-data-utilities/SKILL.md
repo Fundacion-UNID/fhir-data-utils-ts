@@ -128,6 +128,10 @@ description: Complete or audit migrations, claim catalogs, converters, builders,
   requires its own identifier and media type and an unambiguous `appends`
   link to the PDF for the same subject. Keep interpretation of receipt
   content and claims of payment authority downstream.
+- Read eligibility balances only from the correlated active, complete payer
+  response and trusted profile. Keep monetary values exact in configured minor
+  units and preserve unknown usage. Coinsurance terms remain payer data.
+  Claim adjudication and settlement are separate downstream workflows.
 - Keep ImagingStudy searchable metadata, clinical references and protected
   endpoint references in neutral flat claims. DICOM parsing, pixels and object
   storage remain in a separately versioned imaging/storage package.

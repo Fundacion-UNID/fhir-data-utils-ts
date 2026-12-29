@@ -1,4 +1,4 @@
-// Flow contract: reuse shared test fixtures and canonical types; do not introduce duplicated literals.
+// Flow contract: insurance converters preserve typed coverage and correlate the exact payer response. Reported financial balances require the selected payer coding, currency and benefit scope.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CoverageClaim, ContractClaim, InsurancePlanClaim } from '../dist/claims/index.js'
@@ -80,7 +80,7 @@ test('stable Contract and InsurancePlan subsets round-trip across R4 and R5', ()
 test('preserves payer eligibility, authorization and allowed or used amounts for one service', async () => {
   const { CoverageEligibilityRequestClaim: Q, CoverageEligibilityResponseClaim: A } = await import('../dist/claims/index.js')
   const { coverageEligibilityRequestFlatToFhir, coverageEligibilityRequestFhirToFlat, coverageEligibilityResponseFhirToFlat, coverageEligibilityResponseFlatToFhir,
-    correlateCoverageEligibilityResponse } =
+    correlateCoverageEligibilityResponse, readCoverageEligibilityBalances } =
     await import('../dist/converters/index.js')
   const coverage = 'Coverage/example'
   const service = 'http://snomed.info/sct|80146002'
@@ -129,6 +129,48 @@ test('preserves payer eligibility, authorization and allowed or used amounts for
   assert.throws(() => correlateCoverageEligibilityResponse({ ...query, [Q.Coverage]: 'Coverage/other' }, response[A.Request], answer), /coverage/i)
   assert.throws(() => correlateCoverageEligibilityResponse(query, 'CoverageEligibilityRequest/other', answer), /request/i)
   assert.throws(() => correlateCoverageEligibilityResponse(query, response[A.Request], { ...answer, outcome: 'partial' }), /complete/i)
+  const codes = 'https://payer.example.test/benefits'
+  const deductible = codes + '|deductible'
+  const outOfPocketMaximum = codes + '|out-of-pocket-maximum'
+  const coinsurance = codes + '|coinsurance'
+  const profile = {insurer: payer, currency: 'USD', minorUnitDigits: 2, deductible, outOfPocketMaximum, coinsurance}
+  const money = value => ({value, currency: 'USD'})
+  const rows = [
+    {type: deductible, allowed: money(1000.07), used: money(750.03)},
+    {type: outOfPocketMaximum, allowed: money(5000), used: money(5000)},
+    {type: coinsurance, allowed: '20 percent'},
+  ]
+  function read(entries = rows, patch = {}, policy = profile, item = {}) {
+    const resource = compact(coverageEligibilityResponseFlatToFhir({
+      ...response, ...patch, [A.Benefit]: JSON.stringify(entries),
+    }))
+    Object.assign(resource.insurance[0].item[0], item)
+    return readCoverageEligibilityBalances(query, response[A.Request], resource, policy)
+  }
+  assert.deepEqual(read(), {
+    coverageInForce: true, serviceExcluded: false, authorizationRequired: true, currency: 'USD',
+    deductible: {allowedMinor: 100007, usedMinor: 75003, remainingMinor: 25004},
+    outOfPocketMaximum: {allowedMinor: 500000, usedMinor: 500000, remainingMinor: 0},
+    coinsurance: '20 percent',
+  })
+  assert.deepEqual(read([{type: deductible, allowed: money(100)}]).deductible, {allowedMinor: 10000})
+  assert.equal(read(rows, {[A.Inforce]: 'false'}).deductible, undefined)
+  assert.equal(read(rows, {[A.Excluded]: 'true'}).coinsurance, undefined)
+  assert.equal(read(rows, {[A.Inforce]: undefined}).outOfPocketMaximum, undefined)
+  assert.throws(() => read([...rows, rows[0]]), /ambiguous/i)
+  assert.throws(() => read([{...rows[0], used: {value: 50, currency: 'CAD'}}]), /currency/i)
+  assert.throws(() => read([{...rows[0], used: money(2.005)}]), /precision/i)
+  assert.throws(() => read(rows, {[A.BenefitPeriodEnd]: '2026-11-27'}), /benefit period/i)
+  assert.equal(read(rows, {[A.BenefitPeriodStart]: '2026-11-28T00:00:00-08:00'}).deductible.remainingMinor, 25004)
+  assert.throws(() => read(rows, {[A.BenefitPeriodStart]: '2026-02-30'}), /calendar date/i)
+  const alternateCoding = [{allowedMoney: money(50), usedMoney: money(10), type: {
+    coding: [{system: codes, code: 'other'}, {system: codes, code: 'deductible'}],
+  }}]
+  assert.equal(read(rows, {}, profile, {benefit: alternateCoding}).deductible.remainingMinor, 4000)
+  const network = {coding: [{system: codes, code: 'in-network'}]}
+  assert.throws(() => read(rows, {}, profile, {network}), /scope/i)
+  assert.equal(read(rows, {}, {...profile, scope: {network: codes + '|in-network'}}, {network}).deductible.remainingMinor, 25004)
+
 })
 
 test('exports the signed source as a linked DocumentReference in both native FHIR releases', async () => {

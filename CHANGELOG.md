@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read exact payer-reported deductible and out-of-pocket balances, and explicitly mapped coinsurance terms, after correlating a FHIR eligibility response. Keep missing balances unknown and require an approved benefit scope and currency.
+
 - Recover an explicitly bound invoice attachment such as a payment receipt, preserving exact bytes and rejecting ambiguous or off-scope PDF links.
 - Read exact PDF and UBL attachments from an authenticated issued Invoice collection with explicit issuer, recipient and document bindings.
 

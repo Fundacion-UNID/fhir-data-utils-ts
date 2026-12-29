@@ -109,3 +109,14 @@ originals. An explicitly identified appended document, such as a payment
 receipt, is returned separately when its current DocumentReference shares
 the invoice subject and appends the unique PDF reference. The consumer
 authenticates the source and determines the business meaning of the receipt.
+
+
+### Payer-reported benefit balances
+
+The eligibility balance reader correlates the payer's active, complete
+response to the exact benefits request. It checks the service calendar day
+against an available benefit period and requires the configured network,
+unit and term before reporting amounts. The payer's selected codes identify
+deductible, out-of-pocket maximum and optional coinsurance. Missing allowed
+or used amounts leave the remainder unknown. The downstream workflow owns
+transport availability, patient responsibility and settlement.
