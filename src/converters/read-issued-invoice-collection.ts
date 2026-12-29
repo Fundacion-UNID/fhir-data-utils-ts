@@ -1,12 +1,19 @@
+import { FhirVersions } from '../constants/fhir-versions.js'
 import { readBundleResources } from '../fhir-bundle.js'
 import type { FhirBundle, FhirResource } from '../fhir-types.js'
 import { isPlainObject } from './convert-shared.js'
+
+type InvoiceEncounter = Readonly<{
+  reference: string
+  fhirVersion: typeof FhirVersions[keyof typeof FhirVersions]
+}>
 
 type IssuedInvoiceBinding = Readonly<{
   invoiceIdentifier: string
   issuerReference: string
   recipientReference: string
   subjectReference?: string
+  encounter?: InvoiceEncounter
   pdfIdentifier: string
   ublIdentifier: string
   appendedDocument?: Readonly<{ identifier: string; mediaType: string }>
@@ -18,7 +25,7 @@ export function readIssuedInvoiceCollection(binding: IssuedInvoiceBinding, bundl
   ubl: Uint8Array
   appendedDocument?: Uint8Array
 }> {
-  const { appendedDocument, subjectReference, ...invoiceBinding } = binding
+  const { appendedDocument, subjectReference, encounter, ...invoiceBinding } = binding
   if (bundle.type !== 'collection' || Object.values(invoiceBinding).some(value => !nonEmptyString(value)) ||
       (subjectReference !== undefined && !nonEmptyString(subjectReference)) ||
       binding.pdfIdentifier === binding.ublIdentifier ||
@@ -39,6 +46,7 @@ export function readIssuedInvoiceCollection(binding: IssuedInvoiceBinding, bundl
   if (subjectReference !== undefined && subject !== subjectReference) {
     throw new TypeError('The issued invoice does not match the expected subject')
   }
+  if (encounter !== undefined) assertEncounterCharges(invoice, resources, subject, encounter)
   const pdf = findBoundDocument(resources, subject, binding.pdfIdentifier)
   const ubl = findBoundDocument(resources, subject, binding.ublIdentifier)
   const originals = { pdf: readInlineOriginal(pdf, 'application/pdf'), ubl: readInlineOriginal(ubl, 'application/xml') }
@@ -65,6 +73,31 @@ function hasIdentifier(resource: FhirResource, expected: string): boolean {
 
 function reference(value: unknown): string | undefined {
   return isPlainObject(value) && typeof value.reference === 'string' && value.reference.trim() ? value.reference : undefined
+}
+
+function assertEncounterCharges(invoice: FhirResource, resources: readonly FhirResource[], subject: string, encounter: InvoiceEncounter) {
+  const failure = () => new TypeError('Invoice charges do not match the selected Encounter')
+  if (!isPlainObject(encounter) || typeof encounter.reference !== 'string' ||
+      !/^Encounter\/[A-Za-z0-9][A-Za-z0-9.-]{0,63}$/u.test(encounter.reference)) throw failure()
+  const r4 = encounter.fhirVersion === FhirVersions.R4 || encounter.fhirVersion === FhirVersions.R401
+  if ((!r4 && encounter.fhirVersion !== FhirVersions.R5) || !Array.isArray(invoice.lineItem) || !invoice.lineItem.length) {
+    throw failure()
+  }
+  const charges = new Map<string, FhirResource | undefined>()
+  for (const resource of resources) {
+    if (resource.resourceType === 'ChargeItem' && typeof resource.id === 'string') {
+      const key = 'ChargeItem/' + resource.id
+      charges.set(key, charges.has(key) ? undefined : resource)
+    }
+  }
+  for (const item of invoice.lineItem) {
+    const chargeReference = isPlainObject(item) && item.chargeItemCodeableConcept === undefined
+      ? reference(item.chargeItemReference) : undefined
+    const charge = chargeReference ? charges.get(chargeReference) : undefined
+    if (!charge || reference(charge.subject) !== subject ||
+        reference(r4 ? charge.context : charge.encounter) !== encounter.reference ||
+        (r4 ? charge.encounter : charge.context) !== undefined) throw failure()
+  }
 }
 
 function findBoundDocument(resources: readonly FhirResource[], subject: string, identifier: string): FhirResource {

@@ -1,4 +1,4 @@
-// Flow contract: read both exact inline invoice originals from the authenticated collection for the expected issuer, buyer, subject when selected, and document references. Reject ambiguous or off-scope records before delivery. When an appended document is requested, bind it to the exact PDF reference and reject missing, ambiguous or off-scope evidence.
+// Flow contract: read both exact inline invoice originals from the authenticated collection for the expected issuer, buyer, subject when selected, and document references. Reject ambiguous or off-scope records before delivery, including a charge for another encounter of the same patient. When an appended document is requested, bind it to the exact PDF reference and reject missing, ambiguous or off-scope evidence.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as converters from '../dist/converters/index.js'
@@ -34,6 +34,29 @@ test('requires the independently selected clinical subject even when the billing
   assert.throws(() => converters.readIssuedInvoiceCollection(clinical, foreign), /expected subject/i)
   assert.throws(() => converters.readIssuedInvoiceCollection({...clinical, subjectReference: ' '}, selected), /binding/i)
   assert.equal(Buffer.from(converters.readIssuedInvoiceCollection(binding, foreign).pdf).toString(), pdf)
+})
+
+test('binds every selected invoice charge to the same patient and Encounter in R4 and R5', () => {
+  const encounterReference = 'Encounter/selected'
+  for (const [fhirVersion, key] of [['4.0', 'context'], ['5.0', 'encounter']]) {
+    const clinical = {...binding, subjectReference: subject.reference, encounter: {reference: encounterReference, fhirVersion}}
+    const line = id => ({chargeItemReference: {reference: 'ChargeItem/' + id}})
+    const charge = id => ({resourceType: 'ChargeItem', id, subject, [key]: {reference: encounterReference}})
+    const selected = {...invoice, lineItem: [line('consultation'), line('tests')]}
+    const recover = (invoice, ...charges) => converters.readIssuedInvoiceCollection(clinical,
+      collection(invoice, pdfDocument, ublDocument, ...charges))
+    const first = charge('consultation')
+    const second = charge('tests')
+    assert.equal(Buffer.from(recover(selected, second, first).pdf).toString(), pdf)
+    for (const bad of [
+      [{...second, [key]: {reference: 'Encounter/another-visit'}}, first],
+      [{...second, subject: {reference: 'Patient/foreign'}}, first],
+      [second, first, first],
+      [second],
+    ]) assert.throws(() => recover(selected, ...bad), /Encounter/)
+    assert.throws(() => recover(invoice, first, second), /Encounter/)
+    assert.throws(() => recover({...selected, lineItem: [...selected.lineItem, {chargeItemCodeableConcept: {text: 'unbound'}}]}, first, second), /Encounter/)
+  }
 })
 
 test('rejects another buyer or seller, duplicates, unbound subjects and linked or malformed originals', () => {
