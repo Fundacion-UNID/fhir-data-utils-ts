@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Correlate completed FHIR claim adjudications to the exact claim, patient and insurer before exposing payer-reported amounts.
+
+
 - Project document-backed invoice totals to FHIR R4 and R5 and link the authorized original PDF via DocumentReference and Provenance.
 
 

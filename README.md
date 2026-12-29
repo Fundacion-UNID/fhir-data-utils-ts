@@ -246,6 +246,11 @@ originals. The FHIR projection carries no assertion that the issuer signed its
 JSON.
 
 The insurer adjudicates claims and the payment provider reports settlement.
+Use `correlateCompletedClaimAdjudication` on a trusted payer response to
+match the submitted claim, patient and insurer. The projection preserves
+coded payer totals. Apply the agreed payer profile to determine which totals
+represent patient responsibility. Da Vinci PAS prior authorization and
+estimates are separate from adjudication and settlement.
 Use FHIR `ClaimResponse` for adjudication, `PaymentNotice` where a payment
 notification is exchanged, and `PaymentReconciliation` for matching settled
 amounts to claims or accounts. Keep the payer's settlement identifier and
