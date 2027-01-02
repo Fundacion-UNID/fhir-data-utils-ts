@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.10 - 2027-01-01
+
 - Project verified DICOM metadata into FHIR R4 ImagingStudy series and SOP instances. Preserve the standard DICOM study identifier on round trip and keep original image bytes in the imaging store.
 
 ## 0.8.9 - 2026-12-31
