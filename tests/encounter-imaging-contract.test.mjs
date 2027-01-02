@@ -64,3 +64,32 @@ test('ImagingStudy preserves searchable clinical metadata and references but no 
   assert.equal('content' in projected, false)
   assert.equal('series' in projected, false)
 })
+
+test('projects verified DICOM instances as the native R4 series graph', () => {
+  const studyUid = '2.25.101'
+  const firstSeries = '2.25.102'
+  const secondSeries = '2.25.103'
+  const sopClassUid = '1.2.840.10008.5.1.4.1.1.4' // MR Image Storage
+  const instances = [
+    { seriesUid: firstSeries, instanceUid: '2.25.104', sopClassUid, modality: 'MR', instanceNumber: 8 },
+    { seriesUid: secondSeries, instanceUid: '2.25.105', sopClassUid, modality: 'MR' },
+    { seriesUid: firstSeries, instanceUid: '2.25.106', sopClassUid, modality: 'MR', instanceNumber: 2 },
+  ]
+  const claims = {
+    [fhir.ImagingStudyClaim.Identifier]: `urn:dicom:uid|urn:oid:${studyUid}`,
+    [fhir.ImagingStudyClaim.Subject]: 'Patient/example',
+    [fhir.ImagingStudyClaim.Status]: 'available',
+  }
+  const projected = fhir.imagingStudyFlatToFhirR4(claims, instances)
+  assert.deepEqual(projected.identifier, [{ system: 'urn:dicom:uid', value: `urn:oid:${studyUid}` }])
+  assert.deepEqual(projected.series.map(series => [series.uid, series.numberOfInstances]), [[firstSeries, 2], [secondSeries, 1]])
+  assert.deepEqual(projected.series[0].instance[0], {
+    uid: instances[0].instanceUid, sopClass: { system: 'urn:ietf:rfc:3986', code: `urn:oid:${sopClassUid}` }, number: 8,
+  })
+  assert.equal(projected.numberOfInstances, 3)
+  assert.equal(projected.numberOfSeries, 2)
+  assert.equal(fhir.imagingStudyFhirR4ToFlat(projected)[fhir.ImagingStudyClaim.Identifier], claims[fhir.ImagingStudyClaim.Identifier])
+  assert.throws(() => fhir.imagingStudyFlatToFhirR4(claims, [...instances, instances[0]]), /duplicate/iu)
+  assert.throws(() => fhir.imagingStudyFlatToFhirR4(claims, [{ ...instances[0], sopClassUid: '' }]), /uid/iu)
+  assert.throws(() => fhir.imagingStudyFlatToFhirR4(claims, [instances[0], { ...instances[2], modality: 'CT' }]), /modality/iu)
+})

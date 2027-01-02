@@ -48,7 +48,7 @@ test('delegates every executable Node gate to the canonical Node.js 26 runtime s
     '.codex/skills/govern-fhir-observation-components/SKILL.md',
   ]
 
-  assert.match(runtimeSkill, /Node(?:\.js)? `?26\.13\.0`?/u)
+  assert.match(runtimeSkill, /Node(?:\.js)? `?26\.15\.1`?/u)
   assert.match(runtimeSkill, /package\.json#engines.*compatibility metadata/is)
 
   for (const relativePath of governedSkillPaths) {
