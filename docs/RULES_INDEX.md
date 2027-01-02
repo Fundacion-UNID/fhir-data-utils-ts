@@ -17,7 +17,7 @@ constraints but never replaces the repository runtime, TDD or release gate.
 
 - [`preserve-workspace-node-runtime`](../.codex/skills/preserve-workspace-node-runtime/SKILL.md)
   is the sole runtime authority for Node/npm gates and requires Node.js
-  26.13.0.
+  26.15.1.
 - [`govern-fhir-data-utilities`](../.codex/skills/govern-fhir-data-utilities/SKILL.md)
   owns general FHIR catalogs, converters, builders, package exports and
   downstream promotion boundaries.

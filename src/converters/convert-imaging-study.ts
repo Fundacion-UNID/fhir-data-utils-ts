@@ -1,6 +1,55 @@
 import { ImagingStudyClaim } from '../claims/imaging-study-claims.js';
+import { CodingSystem } from '../terminology-models/CommonModels.js';
 import type { FhirResource, FlatClaims } from './convert-shared.js';
 import { codingFromValue, codingToValue, referenceListToCsv, referenceToValue } from './convert-shared.js';
+
+export const dicomStudyIdentifierSystem = 'urn:dicom:uid';
+export const dicomModalitySystem = 'http://dicom.nema.org/resources/ontology/DCM';
+export const dicomOidPrefix = 'urn:oid:';
+
+export type ImagingStudyDicomInstance = Readonly<{
+  seriesUid: string;
+  instanceUid: string;
+  sopClassUid: string;
+  modality: string;
+  instanceNumber?: number;
+}>;
+
+export function isDicomOid(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 64 && /^(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*))+$/u.test(value);
+}
+
+function projectSeries(instances: readonly ImagingStudyDicomInstance[]) {
+  const groups = new Map<string, { modality: string; images: Array<{
+    uid: string; sopClass: { system: string; code: string }; number?: number;
+  }> }>();
+  const instanceUids = new Set<string>();
+  for (const instance of instances) {
+    if (![instance.seriesUid, instance.instanceUid, instance.sopClassUid].every(isDicomOid)) {
+      throw new TypeError('Invalid DICOM series, instance or SOP Class UID.');
+    }
+    if (instanceUids.has(instance.instanceUid)) throw new TypeError('Duplicate DICOM instance UID.');
+    const group = groups.get(instance.seriesUid) ?? { modality: instance.modality, images: [] };
+    if (!/^[A-Z0-9_]{1,16}$/u.test(instance.modality) || group.modality !== instance.modality) {
+      throw new TypeError('A DICOM series requires one consistent modality.');
+    }
+    const { instanceNumber } = instance;
+    group.images.push({
+      uid: instance.instanceUid,
+      sopClass: { system: CodingSystem.uuid, code: `${dicomOidPrefix}${instance.sopClassUid}` },
+      ...(instanceNumber !== undefined && Number.isInteger(instanceNumber) && instanceNumber >= 0
+        && instanceNumber <= 2_147_483_647 && { number: instanceNumber }),
+    });
+    groups.set(instance.seriesUid, group);
+    instanceUids.add(instance.instanceUid);
+  }
+  return [...groups].map(([uid, group]) => ({
+    uid,
+    modality: { system: dicomModalitySystem, code: group.modality },
+    numberOfInstances: group.images.length,
+    instance: group.images,
+  }));
+}
 
 function csv(values: unknown): string | undefined {
   if (!Array.isArray(values)) return undefined;
@@ -20,11 +69,17 @@ function codingList(value: unknown): Array<{ system?: string; code?: string }> |
 }
 
 /** Projects searchable ImagingStudy metadata; DICOM bytes remain in protected imaging storage. */
-export function imagingStudyFlatToFhirR4(claims: FlatClaims): FhirResource {
+export function imagingStudyFlatToFhirR4(claims: FlatClaims, instances?: readonly ImagingStudyDicomInstance[]): FhirResource {
   const subject = claims[ImagingStudyClaim.Subject] ?? claims[ImagingStudyClaim.Patient];
+  const studyIdentifier = claims[ImagingStudyClaim.Identifier];
+  const dicomIdentifierPrefix = `${dicomStudyIdentifierSystem}|`;
+  const identifier = typeof studyIdentifier === 'string' && studyIdentifier.startsWith(dicomIdentifierPrefix)
+    ? { system: dicomStudyIdentifierSystem, value: studyIdentifier.slice(dicomIdentifierPrefix.length) }
+    : studyIdentifier ? { value: studyIdentifier } : undefined;
+  const series = instances?.length ? projectSeries(instances) : undefined;
   return {
     resourceType: 'ImagingStudy',
-    identifier: claims[ImagingStudyClaim.Identifier] ? [{ value: claims[ImagingStudyClaim.Identifier] }] : undefined,
+    identifier: identifier ? [identifier] : undefined,
     status: claims[ImagingStudyClaim.Status],
     modality: codingList(claims[ImagingStudyClaim.Modality]),
     subject: subject ? { reference: subject } : undefined,
@@ -39,15 +94,18 @@ export function imagingStudyFlatToFhirR4(claims: FlatClaims): FhirResource {
     reasonCode: claims[ImagingStudyClaim.ReasonCode] ? [{ coding: codingFromValue(claims[ImagingStudyClaim.ReasonCode]) }] : undefined,
     reasonReference: references(claims[ImagingStudyClaim.ReasonReference]),
     location: claims[ImagingStudyClaim.Location] ? { reference: claims[ImagingStudyClaim.Location] } : undefined,
-    numberOfSeries: numberValue(claims[ImagingStudyClaim.NumberOfSeries]),
-    numberOfInstances: numberValue(claims[ImagingStudyClaim.NumberOfInstances]),
+    numberOfSeries: series?.length ?? numberValue(claims[ImagingStudyClaim.NumberOfSeries]),
+    numberOfInstances: instances?.length || numberValue(claims[ImagingStudyClaim.NumberOfInstances]),
     description: claims[ImagingStudyClaim.Description],
+    ...(series && { series }),
   };
 }
 
 export function imagingStudyFhirR4ToFlat(resource: FhirResource): FlatClaims {
+  const identifier = (resource.identifier as Array<{ system?: string; value?: string }> | undefined)?.[0];
   return {
-    [ImagingStudyClaim.Identifier]: (resource.identifier as Array<{ value?: string }> | undefined)?.[0]?.value,
+    [ImagingStudyClaim.Identifier]: identifier?.system === dicomStudyIdentifierSystem && identifier.value
+      ? `${identifier.system}|${identifier.value}` : identifier?.value,
     [ImagingStudyClaim.Status]: resource.status as string | undefined,
     [ImagingStudyClaim.Modality]: codingCsv(resource.modality),
     [ImagingStudyClaim.Subject]: referenceToValue(resource.subject as { reference?: string } | undefined),

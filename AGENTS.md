@@ -8,7 +8,7 @@ executable governance gate.
 
 All Node and npm commands follow the repository
 [`preserve-workspace-node-runtime` skill](.codex/skills/preserve-workspace-node-runtime/SKILL.md).
-The approved workspace runtime is Node.js 26.13.0. `package.json#engines` is
+The approved workspace runtime is Node.js 26.15.1. `package.json#engines` is
 compatibility metadata; it does not authorize selecting another runtime.
 
 ## FHIR-neutral ownership
